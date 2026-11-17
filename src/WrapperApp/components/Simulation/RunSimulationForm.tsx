@@ -29,6 +29,7 @@ import { DownloadManagerStatus } from '../../../Geant4Worker/Geant4DatasetManage
 import { usePythonConverter } from '../../../PythonConverter/PythonConverterService';
 import { useAuth } from '../../../services/AuthService';
 import { useSharedDatasetManager } from '../../../services/Geant4DatasetContextProvider';
+import { MAX_LOCAL_GEANT4_WORKERS } from '../../../services/Geant4LocalWorkerSimulationService';
 import { useInputFiles } from '../../../services/InputFilesContextProvider';
 import { useStore } from '../../../services/StoreService';
 import StyledAccordion from '../../../shared/components/StyledAccordion';
@@ -229,9 +230,10 @@ export function RunSimulationForm({
 		(simulationSourceType === 'files'
 			? (filesTitle ?? 'Input files')
 			: (editorJson?.project.title ?? ''));
+
 	const defaultTasksCount =
 		typeof navigator !== 'undefined' && navigator.hardwareConcurrency
-			? Math.max(1, navigator.hardwareConcurrency - 1)
+			? Math.max(1, Math.min(navigator.hardwareConcurrency - 1, MAX_LOCAL_GEANT4_WORKERS))
 			: 1;
 	const [nTasksInput, setNTasksInput] = useState(String(defaultTasksCount));
 	const nTasks = parsePositiveInteger(nTasksInput);
@@ -427,7 +429,7 @@ export function RunSimulationForm({
 								slotProps={{ htmlInput: { min: 1 } }}
 								helperText={
 									runsGeant4 && typeof navigator !== 'undefined'
-										? `Parallel Web Workers (CPU cores: ${navigator.hardwareConcurrency || 'unknown'})`
+										? `Parallel Web Workers (safe limit: ${MAX_LOCAL_GEANT4_WORKERS}, CPU cores: ${navigator.hardwareConcurrency || 'unknown'})`
 										: undefined
 								}
 							/>
