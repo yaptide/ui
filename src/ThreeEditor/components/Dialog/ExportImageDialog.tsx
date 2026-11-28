@@ -59,6 +59,11 @@ export function ExportImageDialog({
 		void handleDownload();
 	};
 
+	const labelStyle = {
+		'&.MuiFormControlLabel-root': { paddingLeft: 1 },
+		'userSelect': 'none' as const
+	};
+
 	return (
 		<CustomDialog
 			onClose={onClose}
@@ -81,10 +86,7 @@ export function ExportImageDialog({
 					/>
 					<FormControlLabel
 						label='Only simulation geometry (no grid, beam or helper overlays)'
-						sx={{
-							'&.MuiFormControlLabel-root': { paddingLeft: 1 },
-							'userSelect': 'none'
-						}}
+						sx={labelStyle}
 						control={
 							<Checkbox
 								checked={geometryOnly}
@@ -95,10 +97,7 @@ export function ExportImageDialog({
 					<FormControlLabel
 						label='Include grid'
 						disabled={geometryOnly}
-						sx={{
-							'&.MuiFormControlLabel-root': { paddingLeft: 1 },
-							'userSelect': 'none'
-						}}
+						sx={labelStyle}
 						control={
 							<Checkbox
 								checked={includeGrid}
@@ -110,10 +109,7 @@ export function ExportImageDialog({
 					<FormControlLabel
 						label='Include helper objects (lights, cameras, selection)'
 						disabled={geometryOnly}
-						sx={{
-							'&.MuiFormControlLabel-root': { paddingLeft: 1 },
-							'userSelect': 'none'
-						}}
+						sx={labelStyle}
 						control={
 							<Checkbox
 								checked={includeHelpers}

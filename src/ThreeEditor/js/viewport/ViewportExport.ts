@@ -9,7 +9,7 @@ export type ViewportRenderStrategy = 'sharedResize';
 export interface ExportImageOptions {
 	/** Hide the ground grid in the exported image. Defaults to `true`. */
 	hideGrid?: boolean;
-	/** Hide gizmo, axes, selection box and camera/light helpers. Defaults to `true`. */
+	/** Hide selection box and camera/light helpers. (Gizmo and axes are always hidden in export). Defaults to `true`. */
 	hideHelpers?: boolean;
 	/**
 	 * Export only the simulation geometry, dropping every helper overlay: the grid, the selection
@@ -22,8 +22,6 @@ export interface ExportImageOptions {
 	format?: ExportImageFormat;
 	/** JPEG quality in the 0..1 range. Ignored for PNG. Defaults to `0.92`. */
 	quality?: number;
-	/** Explicit file name. When set, the caller can skip the filename dialog. */
-	filename?: string;
 }
 
 export interface ExportImageResult {
@@ -31,7 +29,6 @@ export interface ExportImageResult {
 	width: number;
 	height: number;
 	viewName: string;
-	canvas: HTMLCanvasElement;
 }
 
 export type ExportImageErrorCode =
@@ -40,6 +37,7 @@ export type ExportImageErrorCode =
 	| 'canvas-limit'
 	| 'blob-null'
 	| 'security-error'
+	| 'renderer-missing'
 	| 'encode-failed';
 
 export class ExportImageError extends Error {

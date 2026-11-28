@@ -649,11 +649,6 @@ function ViewManager(editor) {
 
 	// viewport access & image export
 
-	this.getViewportNames = () => Object.keys(viewportMap);
-
-	this.hasViewport = name => Object.prototype.hasOwnProperty.call(viewportMap, name);
-
-	// 'fourViews' shows the perspective 3D view in the top-right pane, 'singleView' shows it alone
 	this.getActiveViewportName = () => resolveActiveViewportName(currentLayout);
 
 	/**
@@ -679,7 +674,7 @@ function ViewManager(editor) {
 		}
 
 		if (!renderer) {
-			throw new ExportImageError('encode-failed', 'The renderer is not ready yet.');
+			throw new ExportImageError('renderer-missing', 'The renderer is not ready yet.');
 		}
 
 		const width = targetViewport.canvas.width;
@@ -720,9 +715,9 @@ function ViewManager(editor) {
 		targetViewport.drawInto(outputContext, width, height, renderer, {
 			skipViewHelpers: true,
 			skipSceneHelpers: geometryOnly,
-			hideGrid: geometryOnly || (options.hideGrid ?? true),
-			hideSelectionBox: geometryOnly || (options.hideHelpers ?? true),
-			hideEditorHelpers: geometryOnly || (options.hideHelpers ?? true)
+			hideGrid: options.hideGrid,
+			hideSelectionBox: options.hideHelpers,
+			hideEditorHelpers: options.hideHelpers
 		});
 
 		const format = options.format ?? 'image/png';
