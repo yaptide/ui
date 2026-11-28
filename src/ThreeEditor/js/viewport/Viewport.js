@@ -187,23 +187,6 @@ export function Viewport(
 
 		renderer.setSize(width, height);
 
-		renderer.autoClear = false;
-
-		renderer.clear();
-
-		if (clipPlane && viewClipPlane) renderer.render(viewClipPlane.scene, camera);
-		else {
-			renderer.render(detectorManager, camera);
-
-			renderer.render(scene, camera);
-
-			renderer.render(specialComponentsManager, camera);
-
-			renderer.render(zoneManager, camera);
-		}
-
-		planeHelpers.visible = showPlaneHelpers;
-
 		const gridVisibility = grid.visible;
 		const selectionBoxVisibility = selectionBox.visible;
 		const editorHelpersVisibility = hideEditorHelpers
@@ -211,6 +194,22 @@ export function Viewport(
 			: [];
 
 		try {
+			renderer.autoClear = false;
+			renderer.clear();
+
+			if (clipPlane && viewClipPlane) renderer.render(viewClipPlane.scene, camera);
+			else {
+				renderer.render(detectorManager, camera);
+
+				renderer.render(scene, camera);
+
+				renderer.render(specialComponentsManager, camera);
+
+				renderer.render(zoneManager, camera);
+			}
+
+			planeHelpers.visible = showPlaneHelpers;
+
 			if (hideGrid) grid.visible = false;
 
 			if (hideSelectionBox) selectionBox.visible = false;
