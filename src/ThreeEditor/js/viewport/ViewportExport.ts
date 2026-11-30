@@ -1,15 +1,17 @@
 // Types and pure helpers for exporting a viewport as an image (MVP: active 3D view, opaque, 1x).
 // Kept free of WebGL/three.js so the logic can be unit-tested without a rendering context.
 
-export type ExportImageFormat = 'image/png' | 'image/jpeg';
-
-/** Render strategies. Only `sharedResize` is implemented in the MVP; stage 2 adds an offscreen one. */
-export type ViewportRenderStrategy = 'sharedResize';
+export type ExportImageFormat = 'image/png';
 
 export interface ExportImageOptions {
 	/** Hide the ground grid in the exported image. Defaults to `true`. */
 	hideGrid?: boolean;
-	/** Hide selection box and camera/light helpers. (Gizmo and axes are always hidden in export). Defaults to `true`. */
+	/**
+	 * Hide the selection box and the camera/light helpers. The transform gizmo and the axis helper
+	 * are always hidden during export. Note: the helpers that live in `sceneHelpers` (the beam, the
+	 * world-zone boundary and the clip-plane helpers) are still drawn unless `geometryOnly` is set.
+	 * Defaults to `true`.
+	 */
 	hideHelpers?: boolean;
 	/**
 	 * Export only the simulation geometry, dropping every helper overlay: the grid, the selection
@@ -20,8 +22,6 @@ export interface ExportImageOptions {
 	geometryOnly?: boolean;
 	/** Output mime type. The MVP UI only offers `image/png`. */
 	format?: ExportImageFormat;
-	/** JPEG quality in the 0..1 range. Ignored for PNG. Defaults to `0.92`. */
-	quality?: number;
 }
 
 export interface ExportImageResult {
@@ -33,7 +33,7 @@ export interface ExportImageResult {
 
 export type ExportImageErrorCode =
 	| 'unknown-view'
-	| 'unknown-strategy'
+	| 'invalid-size'
 	| 'canvas-limit'
 	| 'blob-null'
 	| 'security-error'
@@ -88,14 +88,14 @@ export function getMaxExportSide(maxTextureSize?: number): number {
  *
  * The MVP exports at native 1x resolution and cannot render a different buffer size, so a changed
  * result means the viewport cannot be exported at full resolution: the caller must raise a clear
- * error instead of silently scaling (downscaling lands in stage 2).
+ * error instead of silently scaling.
  *
  * @throws {ExportImageError} when `width`/`height` are not finite positive numbers.
  */
 export function clampExportSize(width: number, height: number, maxSide: number): ExportSize {
 	if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
 		throw new ExportImageError(
-			'canvas-limit',
+			'invalid-size',
 			`Invalid viewport size: ${width}x${height}. Expected finite positive numbers.`
 		);
 	}
@@ -120,31 +120,23 @@ function isSecurityError(error: unknown): boolean {
  * Encodes a canvas into a `Blob`, translating a `null` result and `SecurityError` (tainted canvas)
  * into typed {@link ExportImageError}s.
  */
-export function canvasToBlob(
-	canvas: CanvasLike,
-	format: ExportImageFormat,
-	quality?: number
-): Promise<Blob> {
+export function canvasToBlob(canvas: CanvasLike, format: ExportImageFormat): Promise<Blob> {
 	return new Promise<Blob>((resolve, reject) => {
 		try {
-			canvas.toBlob(
-				blob => {
-					if (blob === null) {
-						reject(
-							new ExportImageError(
-								'blob-null',
-								'Could not encode the image (the canvas appears to be empty).'
-							)
-						);
+			canvas.toBlob(blob => {
+				if (blob === null) {
+					reject(
+						new ExportImageError(
+							'blob-null',
+							'Could not encode the image (the canvas appears to be empty).'
+						)
+					);
 
-						return;
-					}
+					return;
+				}
 
-					resolve(blob);
-				},
-				format,
-				quality
-			);
+				resolve(blob);
+			}, format);
 		} catch (error) {
 			const security = isSecurityError(error);
 

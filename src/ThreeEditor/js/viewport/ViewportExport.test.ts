@@ -67,7 +67,7 @@ describe('clampExportSize', () => {
 		expect(() => clampExportSize(100, -1, MAX_EXPORT_SIDE)).toThrow(ExportImageError);
 	});
 
-	test('tags invalid sizes with the canvas-limit code', () => {
+	test('tags invalid sizes with the invalid-size code', () => {
 		let caught: unknown;
 
 		try {
@@ -77,7 +77,7 @@ describe('clampExportSize', () => {
 		}
 
 		expect(caught).toBeInstanceOf(ExportImageError);
-		expect((caught as ExportImageError).code).toBe('canvas-limit');
+		expect((caught as ExportImageError).code).toBe('invalid-size');
 	});
 });
 

@@ -655,17 +655,9 @@ function ViewManager(editor) {
 	 * Exports a single viewport as an image (MVP: opaque PNG, native 1x resolution).
 	 * @param {string} [name] viewport name or 'active'
 	 * @param {import('./ViewportExport').ExportImageOptions} [options]
-	 * @param {import('./ViewportExport').ViewportRenderStrategy} [strategy]
 	 * @returns {Promise<import('./ViewportExport').ExportImageResult>}
 	 */
-	this.exportViewImage = async (name = 'active', options = {}, strategy = 'sharedResize') => {
-		if (strategy !== 'sharedResize') {
-			throw new ExportImageError(
-				'unknown-strategy',
-				`Unsupported export strategy: "${strategy}".`
-			);
-		}
-
+	this.exportViewImage = async (name = 'active', options = {}) => {
 		const resolvedName = name === 'active' ? this.getActiveViewportName() : name;
 		const targetViewport = viewportMap[resolvedName];
 
@@ -715,20 +707,19 @@ function ViewManager(editor) {
 		targetViewport.drawInto(outputContext, width, height, renderer, {
 			skipViewHelpers: true,
 			skipSceneHelpers: geometryOnly,
-			hideGrid: options.hideGrid,
-			hideSelectionBox: options.hideHelpers,
-			hideEditorHelpers: options.hideHelpers
+			hideGrid: options.hideGrid ?? true,
+			hideSelectionBox: options.hideHelpers ?? true,
+			hideEditorHelpers: options.hideHelpers ?? true
 		});
 
 		const format = options.format ?? 'image/png';
-		const blob = await canvasToBlob(outputCanvas, format, options.quality);
+		const blob = await canvasToBlob(outputCanvas, format);
 
 		return {
 			blob,
 			width,
 			height,
-			viewName: resolvedName,
-			canvas: outputCanvas
+			viewName: resolvedName
 		};
 	};
 
