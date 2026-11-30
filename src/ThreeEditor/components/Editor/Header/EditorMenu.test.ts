@@ -1,10 +1,13 @@
-import { Builder, By, Key, until, WebDriver } from 'selenium-webdriver';
+import { Builder, By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
 
 // NOTE: like the other selenium suites in this repository, this test requires the dev server to be
 // running on http://localhost:3000. It cannot run without a live application.
 describe('View menu - Export view as PNG', () => {
 	let driver: WebDriver;
+
+	const DIALOG_TITLE_ID = 'export-view-as-png-dialog-title';
+	const DIALOG_CONTENT_ID = 'export-view-as-png-dialog-content';
 
 	beforeAll(async () => {
 		driver = await new Builder()
@@ -26,7 +29,11 @@ describe('View menu - Export view as PNG', () => {
 		await driver.quit();
 	}, 30_000);
 
-	test('opens the dialog and exports the active view as PNG', async () => {
+	/**
+	 * Opens the "Export view as PNG" dialog through the UI and returns it.
+	 * Shared by every case below so the navigation steps are not duplicated.
+	 */
+	async function openExportDialog(driver: WebDriver): Promise<WebElement> {
 		await driver.get('http://localhost:3000');
 
 		// Open the Editor screen
@@ -41,29 +48,33 @@ describe('View menu - Export view as PNG', () => {
 			10_000
 		);
 		await viewMenuButton.click();
-		await driver.sleep(1000);
 
 		const exportOption = await driver.wait(
 			until.elementLocated(By.xpath("//li[@data-testid = 'export-image']")),
 			10_000
 		);
+		await driver.wait(until.elementIsVisible(exportOption), 10_000);
 		await exportOption.click();
 
-		const dialogTitleId = 'export-view-as-png-dialog-title';
-		const dialogContentId = 'export-view-as-png-dialog-content';
 		const dialog = await driver.wait(
 			until.elementLocated(
 				By.xpath(
-					`//div[(@role = 'dialog' or @role = 'alertdialog') and @aria-labelledby = '${dialogTitleId}' and @aria-describedby = '${dialogContentId}']`
+					`//div[(@role = 'dialog' or @role = 'alertdialog') and @aria-labelledby = '${DIALOG_TITLE_ID}' and @aria-describedby = '${DIALOG_CONTENT_ID}']`
 				)
 			),
 			10_000
 		);
 		await driver.wait(until.elementIsVisible(dialog), 10_000);
 
+		return dialog;
+	}
+
+	test('opens the dialog and exports the active view as PNG', async () => {
+		const dialog = await openExportDialog(driver);
+
 		// The dialog is inserted into the DOM before its enter transition finishes, so wait for the
 		// title text to actually render instead of reading it immediately (avoids an empty getText()).
-		const titleElement = await dialog.findElement(By.id(dialogTitleId));
+		const titleElement = await dialog.findElement(By.id(DIALOG_TITLE_ID));
 
 		await driver.wait(until.elementTextIs(titleElement, 'Export view as PNG'), 10_000);
 		expect(await titleElement.getText()).toBe('Export view as PNG');
@@ -77,41 +88,24 @@ describe('View menu - Export view as PNG', () => {
 		await dialog.findElement(By.xpath(".//button[contains(text(),'Download')]")).click();
 
 		// The success notification confirms the export ran end to end. The actual file download is
-		// verified manually (see the PR verification section) to avoid download-directory flakiness.
+		// verified manually to avoid download-directory flakiness.
 		await driver.wait(
 			until.elementLocated(By.xpath("//*[contains(text(), 'View exported as PNG.')]")),
 			15_000
 		);
+
+		// The notification alone does not prove an image was produced, so exercise the export
+		// pipeline directly through the editor global and assert it returns a real, non-empty bitmap.
+		const exportedSize = await driver.executeScript<{ width: number; height: number }>(
+			"return window.YAPTIDE_EDITOR.viewManager.exportViewImage('active')" +
+				'.then(result => ({ width: result.width, height: result.height }));'
+		);
+		expect(exportedSize.width).toBeGreaterThan(0);
+		expect(exportedSize.height).toBeGreaterThan(0);
 	}, 60_000);
 
 	test('pressing Enter in the file name field exports without reloading the page', async () => {
-		await driver.get('http://localhost:3000');
-
-		// Open the Editor screen
-		await driver.wait(until.elementLocated(By.xpath("//div[@aria-label = 'Editor']")), 10_000);
-		const editorButton = await driver.findElement(By.xpath("//div[@aria-label = 'Editor']"));
-		await driver.wait(until.elementIsEnabled(editorButton), 10_000);
-		await editorButton.click();
-
-		// View > Export view as PNG…
-		const viewMenuButton = await driver.wait(
-			until.elementLocated(By.xpath("//button[@data-testid = 'menu-view']")),
-			10_000
-		);
-		await viewMenuButton.click();
-		await driver.sleep(1000);
-
-		const exportOption = await driver.wait(
-			until.elementLocated(By.xpath("//li[@data-testid = 'export-image']")),
-			10_000
-		);
-		await exportOption.click();
-
-		const dialog = await driver.wait(
-			until.elementLocated(By.xpath("//div[@role = 'dialog' or @role = 'alertdialog']")),
-			10_000
-		);
-		await driver.wait(until.elementIsVisible(dialog), 10_000);
+		const dialog = await openExportDialog(driver);
 
 		const fileNameInput = await dialog.findElement(
 			By.xpath(".//fieldset[.//*[contains(text(), 'File name')]]/preceding-sibling::input")
@@ -136,33 +130,7 @@ describe('View menu - Export view as PNG', () => {
 	}, 60_000);
 
 	test('defaults to object-only export and disables the grid/helpers switches', async () => {
-		await driver.get('http://localhost:3000');
-
-		// Open the Editor screen
-		await driver.wait(until.elementLocated(By.xpath("//div[@aria-label = 'Editor']")), 10_000);
-		const editorButton = await driver.findElement(By.xpath("//div[@aria-label = 'Editor']"));
-		await driver.wait(until.elementIsEnabled(editorButton), 10_000);
-		await editorButton.click();
-
-		// View > Export view as PNG…
-		const viewMenuButton = await driver.wait(
-			until.elementLocated(By.xpath("//button[@data-testid = 'menu-view']")),
-			10_000
-		);
-		await viewMenuButton.click();
-		await driver.sleep(1000);
-
-		const exportOption = await driver.wait(
-			until.elementLocated(By.xpath("//li[@data-testid = 'export-image']")),
-			10_000
-		);
-		await exportOption.click();
-
-		const dialog = await driver.wait(
-			until.elementLocated(By.xpath("//div[@role = 'dialog' or @role = 'alertdialog']")),
-			10_000
-		);
-		await driver.wait(until.elementIsVisible(dialog), 10_000);
+		const dialog = await openExportDialog(driver);
 
 		const labelByText = (text: string) =>
 			dialog.findElement(By.xpath(`.//label[.//*[contains(text(), '${text}')]]`));
