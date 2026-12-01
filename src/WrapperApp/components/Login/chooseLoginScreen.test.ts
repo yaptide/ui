@@ -1,5 +1,5 @@
-import type { LoginOptions } from './LoginScreen';
-import { canChooseLoginMethod, chooseLoginScreen } from './LoginScreen';
+import type { LoginOptions } from './chooseLoginScreen';
+import { canChooseLoginMethod, chooseLoginScreen } from './chooseLoginScreen';
 
 describe('chooseLoginScreen', () => {
 	const options = (overrides: Partial<LoginOptions> = {}): LoginOptions => ({
