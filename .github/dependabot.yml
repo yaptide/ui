@@ -29,10 +29,21 @@ updates:
           mui:
               patterns:
                   - '@mui/*'
+                  - '@emotion/react'
+                  - '@emotion/styled'
           codemirror:
               patterns:
                   - '@codemirror/*'
-                  - '@uiw/*'
+                  - '@uiw/react-codemirror'
+          three:
+              patterns:
+                  - 'three'
+                  - '@types/three'
+          runtime:
+              dependency-type: 'production'
+              update-types:
+                  - 'minor'
+                  - 'patch'
           dev-tools:
               dependency-type: 'development'
               update-types:
