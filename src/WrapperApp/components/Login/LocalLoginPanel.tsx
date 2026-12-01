@@ -1,9 +1,14 @@
-import { Box, Button, Card, CardContent, TextField, Typography, useTheme } from '@mui/material';
+import ArrowBack from '@mui/icons-material/ArrowBack';
+import { Box, Button, IconButton, TextField } from '@mui/material';
 import { ChangeEvent, useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from '../../../services/AuthService';
 
-export default function LocalLoginPanel() {
+interface LocalLoginPanelProps {
+	onBack?: () => void;
+}
+
+export default function LocalLoginPanel({ onBack }: LocalLoginPanelProps) {
 	const { login } = useAuth();
 
 	const [username, setUsername] = useState('');
@@ -33,6 +38,15 @@ export default function LocalLoginPanel() {
 
 	return (
 		<>
+			{onBack && (
+				<Box sx={{ width: '100%' }}>
+					<IconButton
+						size='small'
+						onClick={onBack}>
+						<ArrowBack />
+					</IconButton>
+				</Box>
+			)}
 			<TextField
 				color='secondary'
 				id='loginField'
