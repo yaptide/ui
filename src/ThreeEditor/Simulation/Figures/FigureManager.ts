@@ -16,6 +16,7 @@ import {
 	Geant4Cylinder,
 	Geant4FigureJSON,
 	Geant4Sphere,
+	isGeant4Figure,
 	SphereFigure
 } from './BasicFigures';
 
@@ -100,14 +101,18 @@ export class FigureManager
 	}
 
 	addFigure(figure: BasicFigure<THREE.BufferGeometry>) {
-		this.figureContainer.add(figure);
+		// Geant4 geometry is a single tree: new figures go into the World, if there is one
+		const [world] = this.figures;
+		const parent =
+			isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
+		parent.add(figure);
 		this.editor.select(figure);
 		this.editor.signals.figureAdded.dispatch(figure);
 		this.editor.signals.sceneGraphChanged.dispatch(figure);
 	}
 
 	removeFigure(figure: BasicFigure<THREE.BufferGeometry>) {
-		this.figureContainer.remove(figure);
+		figure.parent?.remove(figure);
 		this.editor.deselect();
 		this.signals.figureRemoved.dispatch(figure);
 		this.signals.sceneGraphChanged.dispatch(figure);
