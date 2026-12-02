@@ -21,8 +21,12 @@ const INPUT_FILE_DOMAIN_KEYS: Record<string, string> = {
 	'detect.dat': 'detector',
 	'mat.dat': 'materials',
 	'sobp.dat': 'sobp',
-	'info.json': 'info'
+	'info.json': 'info',
+	'topas_config.txt': 'topas-config'
 };
+
+// Warn at most once per file name: `inputFileEditor` runs on every render.
+const warnedInputFiles = new Set<string>();
 
 export const testIds = {
 	navDrawer: 'nav-drawer',
@@ -47,7 +51,8 @@ export const testIds = {
 	inputFileEditor: (fileName: string, index: number) => {
 		const key = INPUT_FILE_DOMAIN_KEYS[fileName];
 
-		if (!key && process.env.NODE_ENV !== 'production') {
+		if (!key && process.env.NODE_ENV !== 'production' && !warnedInputFiles.has(fileName)) {
+			warnedInputFiles.add(fileName);
 			// eslint-disable-next-line no-console
 			console.warn(
 				`[testIds] No domain key for input file "${fileName}". ` +
