@@ -5,25 +5,26 @@ import { useConfig } from '../config/ConfigService';
 import KeycloakProvider from '../util/keycloak/KeycloakProvider';
 import { useKeycloak } from '../util/keycloak/useKeycloak';
 import { createSubstituteContext, GenericContextProviderProps } from './GenericContext';
+import { resolveKeycloakConfig } from './keycloakConfig';
 
-const keycloakBaseUrl = process.env.REACT_APP_KEYCLOAK_BASE_URL;
-const keycloakRealm = process.env.REACT_APP_KEYCLOAK_REALM;
-const keycloakClientId = process.env.REACT_APP_KEYCLOAK_CLIENT_ID;
+function createKeycloakInstance(): Keycloak | undefined {
+	const result = resolveKeycloakConfig({
+		baseUrl: process.env.REACT_APP_KEYCLOAK_BASE_URL,
+		realm: process.env.REACT_APP_KEYCLOAK_REALM,
+		clientId: process.env.REACT_APP_KEYCLOAK_CLIENT_ID
+	});
 
-if (keycloakBaseUrl && (!keycloakRealm || !keycloakClientId)) {
-	throw new Error(
-		'Incomplete Keycloak configuration: REACT_APP_KEYCLOAK_BASE_URL requires ' +
-			'REACT_APP_KEYCLOAK_REALM and REACT_APP_KEYCLOAK_CLIENT_ID.'
-	);
+	switch (result.status) {
+		case 'disabled':
+			return undefined;
+		case 'incomplete':
+			throw new Error(result.message);
+		case 'configured':
+			return new Keycloak(result.config);
+	}
 }
 
-const authInstance = keycloakBaseUrl
-	? (new Keycloak({
-			url: `${keycloakBaseUrl}/auth/`,
-			realm: keycloakRealm!,
-			clientId: keycloakClientId!
-		}) as any)
-	: undefined;
+const authInstance = createKeycloakInstance() as any;
 
 const initOptions = {
 	pkceMethod: 'S256',
