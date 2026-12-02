@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Object3D } from 'three';
+import { useCallback, useEffect, useReducer, useState } from 'react';
+import { Object3D, Vector3 } from 'three';
 
 import { useDialog } from '../../../../services/DialogService';
 import { useStore } from '../../../../services/StoreService';
 import MenuPosition from '../../../../shared/components/Menu/MenuPosition';
 import { useSignal } from '../../../../util/hooks/signals';
+import {
+	getRemoveCommand,
+	getSetPositionCommand,
+	isMovable,
+	isRemovable
+} from '../../../../util/hooks/useKeyboardEditorControls';
 import { toggleFullscreen } from '../../../../util/toggleFullscreen';
 import { getAddElementButtonProps } from '../../../../util/Ui/CommandButtonProps';
+import { canBeDuplicated, getDuplicateCommand } from '../../../js/commands/DuplicateObjectCommand';
 import { YaptideEditor } from '../../../js/YaptideEditor';
+import { isSimulationElement } from '../../../Simulation/Base/SimulationElement';
 
 type EditorMenuProps = {
 	editor?: YaptideEditor;
@@ -15,9 +23,11 @@ type EditorMenuProps = {
 
 export function EditorMenu({ editor }: EditorMenuProps) {
 	const { open: openClearHistory } = useDialog('clearHistory');
+	const { open: openExportImage } = useDialog('exportImage');
 	const [openIdx, setOpenIdx] = useState(-1);
 	const { yaptideEditor } = useStore();
-	const [, setSelectedObject] = useState(editor?.selected);
+	const [selected, setSelectedObject] = useState<Object3D | null>(editor?.selected ?? null);
+	const [, refresh] = useReducer((x: number) => x + 1, 0);
 	const [canUndo, setCanUndo] = useState((yaptideEditor?.history.undos.length ?? 0) > 0);
 	const [canRedo, setCanRedo] = useState((yaptideEditor?.history.redos.length ?? 0) > 0);
 
@@ -39,11 +49,13 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 	}, []);
 
 	useSignal(editor, 'objectSelected', handleObjectUpdate);
+	useSignal(editor, 'objectChanged', refresh);
 
 	return (
 		<>
 			<MenuPosition
 				label='View'
+				name='view'
 				idx={20} // arbitrary, larger than id for 'Project' menu
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}
@@ -51,12 +63,14 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 					[
 						{
 							label: 'Toggle Fullscreen',
+							name: 'toggle-fullscreen',
 							onClick: () => {
 								toggleFullscreen();
 							}
 						},
 						{
 							label: 'Reset Camera',
+							name: 'reset-camera',
 							onClick: () => {
 								editor?.resetCamera();
 							}
@@ -64,7 +78,16 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 					],
 					[
 						{
+							label: 'Export view as PNG…',
+							name: 'export-image',
+							onClick: () => editor && openExportImage({ yaptideEditor: editor }),
+							disabled: !editor
+						}
+					],
+					[
+						{
 							label: 'Simple View',
+							name: 'simple-view',
 							onClick: () => {
 								editor?.signals.layoutChanged.dispatch('singleView');
 							},
@@ -72,6 +95,7 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 						},
 						{
 							label: 'Split View',
+							name: 'split-view',
 							onClick: () => {
 								editor?.signals.layoutChanged.dispatch('fourViews');
 							},
@@ -93,14 +117,7 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 										key !== 'Special Components' && key !== 'Filters'
 								)
 								.map(([key, val]) => val)
-						: []),
-					[
-						{
-							label: 'Paste from Clipboard',
-							onClick: () => {},
-							disabled: true
-						}
-					]
+						: [])
 				]}
 			/>
 			<MenuPosition
@@ -133,25 +150,35 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 					[
 						{
 							label: 'Duplicate Object',
-							onClick: () => {},
-							disabled: true
+							onClick: () => {
+								if (editor && selected && isSimulationElement(selected))
+									editor.execute(getDuplicateCommand(editor, selected));
+							},
+							disabled:
+								!selected ||
+								!isSimulationElement(selected) ||
+								!canBeDuplicated(selected)
 						},
 						{
 							label: 'Delete Object',
-							onClick: () => {},
-							disabled: true
+							onClick: () => {
+								if (editor && selected && isRemovable(selected))
+									editor.execute(getRemoveCommand(editor, selected));
+							},
+							disabled: !selected || !isRemovable(selected)
 						},
 						{
 							label: 'Move to Center',
-							onClick: () => {},
-							disabled: true
-						}
-					],
-					[
-						{
-							label: 'Copy to Clipboard',
-							onClick: () => {},
-							disabled: true
+							onClick: () => {
+								if (editor && selected && isMovable(selected))
+									editor.execute(
+										getSetPositionCommand(editor, selected, new Vector3())
+									);
+							},
+							disabled:
+								!selected ||
+								!isMovable(selected) ||
+								selected.position.lengthSq() === 0
 						}
 					]
 				]}

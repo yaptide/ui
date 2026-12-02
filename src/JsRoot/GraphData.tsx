@@ -61,6 +61,7 @@ export type Estimator = {
 	name: string;
 	metadata?: unknown;
 	pages: Page[];
+	outputUuid?: string;
 	scoringOutputJsonRef?: ScoringOutputJSON;
 };
 
@@ -142,7 +143,9 @@ function Section({ title, children }: SectionProps) {
 		<>
 			<Typography
 				variant='h6'
-				fontWeight='bold'>
+				sx={{
+					fontWeight: 'bold'
+				}}>
 				{title}:
 			</Typography>
 			<Box sx={{ margin: theme.spacing(1) }}>{children}</Box>

@@ -1,18 +1,21 @@
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import { Box, CardContent, Chip, Collapse, LinearProgress, Typography } from '@mui/material';
-import { formatDate } from 'date-fns/format';
+import {
+	Box,
+	ButtonBase,
+	CardContent,
+	Chip,
+	Collapse,
+	LinearProgress,
+	Typography
+} from '@mui/material';
 import { useState } from 'react';
 
-import {
-	currentJobStatusData,
-	currentTaskStatusData,
-	JobUnknownStatus,
-	SimulationInfo,
-	StatusState
-} from '../../../../types/ResponseTypes';
+import { SimulatorNames, SimulatorType } from '../../../../types/RequestTypes';
+import { JobUnknownStatus, SimulationInfo, StatusState } from '../../../../types/ResponseTypes';
 import { calculateSimulationProgress } from '../../../../util/simulationProgress';
-import { millisecondsToTimeString } from '../../../../util/time';
+import { taskTotals } from '../../../../util/taskTotals';
+import { formatDateTime, millisecondsToTimeString } from '../../../../util/time';
 
 interface SimulationCardContentProps {
 	duration: number;
@@ -38,7 +41,7 @@ export function SimulationProgress(props: {
 }) {
 	const { formatedStartDate, duration, simulationStatus } = props;
 
-	const metrics = calculateSimulationProgress(simulationStatus.jobTasksStatus ?? [], duration);
+	const metrics = calculateSimulationProgress(taskTotals(simulationStatus), duration);
 
 	const expectedEndTime =
 		metrics.etaMilliseconds !== null ? new Date(Date.now() + metrics.etaMilliseconds) : null;
@@ -50,35 +53,54 @@ export function SimulationProgress(props: {
 			<Box
 				sx={{
 					display: 'flex',
+					flexWrap: 'wrap',
 					justifyContent: 'space-between',
 					alignItems: 'flex-end',
+					columnGap: 1,
 					mb: 0.5
 				}}>
-				<Box>
+				<Typography
+					variant='caption'
+					sx={{
+						color: 'primary.main',
+						fontWeight: 'bold'
+					}}>
+					{Math.floor(metrics.progress)}% Complete
+				</Typography>
+
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						gap: 0.75,
+						textAlign: 'right'
+					}}>
 					<Typography
 						variant='caption'
-						sx={{
-							display: 'block',
-							color: 'primary.main',
-							fontWeight: 'bold'
-						}}>
-						{metrics.progress.toFixed(0)}% Complete
+						color='textDisabled'>
+						{isRunning
+							? `Running ${millisecondsToTimeString(duration)}`
+							: millisecondsToTimeString(duration)}
 					</Typography>
-				</Box>
 
-				{isRunning && metrics.etaMilliseconds !== null && (
-					<Box sx={{ textAlign: 'right' }}>
-						<Typography
-							variant='caption'
-							sx={{
-								display: 'block',
-								color: 'info.main',
-								fontWeight: 'bold'
-							}}>
-							ETA: ~{millisecondsToTimeString(metrics.etaMilliseconds)}
-						</Typography>
-					</Box>
-				)}
+					{isRunning && metrics.etaMilliseconds !== null && (
+						<>
+							<Typography
+								variant='caption'
+								color='textDisabled'>
+								·
+							</Typography>
+							<Typography
+								variant='caption'
+								sx={{
+									color: 'info.main',
+									fontWeight: 'bold'
+								}}>
+								ETA ~{millisecondsToTimeString(metrics.etaMilliseconds)}
+							</Typography>
+						</>
+					)}
+				</Box>
 			</Box>
 
 			<LinearProgress
@@ -99,21 +121,23 @@ export function SimulationProgress(props: {
 			<Box
 				sx={{
 					display: 'flex',
+					flexWrap: 'wrap',
 					justifyContent: 'space-between',
 					alignItems: 'flex-end',
+					columnGap: 1,
 					mb: 0.5
 				}}>
 				<Typography
 					variant='caption'
-					sx={{ color: 'textDisabled' }}>
+					color='textDisabled'>
 					Start: {formatedStartDate}
 				</Typography>
 
 				{isRunning && expectedEndTime && (
 					<Typography
 						variant='caption'
-						sx={{ color: 'textDisabled' }}>
-						Expected end: {formatDate(expectedEndTime, 'yyyy-MM-dd HH:mm:ss')}
+						color='textDisabled'>
+						Expected end: ~{formatDateTime(expectedEndTime)}
 					</Typography>
 				)}
 			</Box>
@@ -131,21 +155,20 @@ export const SimulationCardContent = ({
 }: SimulationCardContentProps) => {
 	const [showDetails, setShowDetails] = useState(false);
 
-	const engine =
-		simulationStatus.metadata?.simType ??
-		(simulationStatus.metadata as Record<string, string> | undefined)?.sim_type;
+	const totals = taskTotals(simulationStatus);
 
-	const hasJobTasks =
-		currentJobStatusData['hasSpecificProperty'](simulationStatus, 'jobTasksStatus') &&
-		simulationStatus.jobTasksStatus.length > 0;
+	const engine = simulationStatus.metadata?.simType;
+	const engineLabel = engine
+		? (SimulatorNames.get(engine.toLowerCase() as SimulatorType) ?? engine)
+		: undefined;
 
 	const otherMetadata = simulationStatus.metadata
 		? Object.entries(simulationStatus.metadata).filter(
-				([key]) => key !== 'type' && key !== 'simType' && key !== 'sim_type'
+				([key]) => key !== 'type' && key !== 'simType'
 			)
 		: [];
 
-	const hasDetails = hasJobTasks || otherMetadata.length > 0;
+	const hasDetails = totals !== undefined || otherMetadata.length > 0;
 
 	return (
 		<CardContent sx={{ flexGrow: 1, p: 0, px: 1 }}>
@@ -166,27 +189,41 @@ export const SimulationCardContent = ({
 					sx={{ backgroundColor: highlightColor, color: 'white' }}
 				/>
 
-				{engine && (
+				{engineLabel && (
 					<Chip
 						variant='outlined'
 						size='small'
-						label={engine}
+						label={engineLabel}
+					/>
+				)}
+
+				{totals && (
+					<Chip
+						variant='outlined'
+						size='small'
+						label={`primaries: ${totals.requestedPrimaries}`}
 					/>
 				)}
 			</Box>
 
 			{hasDetails && (
 				<Box sx={{ mb: 1 }}>
-					<Box
+					<ButtonBase
+						type='button'
+						aria-expanded={showDetails}
 						onClick={() => setShowDetails(prev => !prev)}
 						sx={{
 							'display': 'inline-flex',
 							'alignItems': 'center',
 							'gap': 0.25,
-							'cursor': 'pointer',
-							'userSelect': 'none',
+							'borderRadius': 0.5,
 							'color': 'text.secondary',
-							'&:hover': { color: 'text.primary' }
+							'&:hover': { color: 'text.primary' },
+							'&:focus-visible': {
+								outline: '2px solid',
+								outlineColor: 'primary.main',
+								outlineOffset: 2
+							}
 						}}>
 						<Typography
 							variant='caption'
@@ -198,7 +235,7 @@ export const SimulationCardContent = ({
 						) : (
 							<KeyboardArrowRightIcon sx={{ fontSize: '1rem' }} />
 						)}
-					</Box>
+					</ButtonBase>
 
 					<Collapse
 						in={showDetails}
@@ -210,32 +247,12 @@ export const SimulationCardContent = ({
 								gap: 1,
 								mt: 0.5
 							}}>
-							{currentJobStatusData['hasSpecificProperty'](
-								simulationStatus,
-								'jobTasksStatus'
-							) && (
-								<>
-									<Chip
-										variant='outlined'
-										size='small'
-										label={`primaries: ${simulationStatus.jobTasksStatus.reduce(
-											(acc, taskStatus) =>
-												currentTaskStatusData['hasSpecificProperty'](
-													taskStatus,
-													'requestedPrimaries'
-												)
-													? acc + taskStatus.requestedPrimaries
-													: acc,
-											0
-										)}`}
-									/>
-
-									<Chip
-										variant='outlined'
-										size='small'
-										label={`ntask: ${simulationStatus.jobTasksStatus.length}`}
-									/>
-								</>
+							{totals && (
+								<Chip
+									variant='outlined'
+									size='small'
+									label={`ntask: ${totals.ntasks}`}
+								/>
 							)}
 
 							{otherMetadata.map(([key, value]) => (
@@ -253,10 +270,7 @@ export const SimulationCardContent = ({
 
 			<Box sx={{ minHeight: '40px' }}>
 				{needsProgressBar(simulationStatus.jobState)
-					? currentJobStatusData['hasSpecificProperty'](
-							simulationStatus,
-							'jobTasksStatus'
-						) && (
+					? totals && (
 							<SimulationProgress
 								formatedStartDate={formatedStartDate}
 								duration={duration}
@@ -265,17 +279,15 @@ export const SimulationCardContent = ({
 						)
 					: simulationStatus.jobState === StatusState.COMPLETED && (
 							<>
-								<Typography sx={{ color: 'textDisabled' }}>
+								<Typography color='textDisabled'>
 									Start: {formatedStartDate}
 								</Typography>
-
 								{endTime && (
-									<Typography sx={{ color: 'textDisabled' }}>
+									<Typography color='textDisabled'>
 										End: {formatedEndDate}
 									</Typography>
 								)}
-
-								<Typography sx={{ color: 'textDisabled' }}>
+								<Typography color='textDisabled'>
 									Duration: {millisecondsToTimeString(duration)}
 								</Typography>
 							</>
