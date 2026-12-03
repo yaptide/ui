@@ -1,7 +1,7 @@
 import { EditorJson } from '../ThreeEditor/js/EditorJson';
 import { SCORING_TYPE_ENUM } from '../ThreeEditor/Simulation/Scoring/ScoringOutputTypes';
 import { SimulatorType } from '../types/RequestTypes';
-import { findEmptyProjectReason } from './findEmptyProjectReason';
+import { findEmptyProjectReason, ZONE_SIMULATORS } from './findEmptyProjectReason';
 
 const quantity = { name: 'Dose', keyword: 'Dose' };
 const water = { uuid: 'water', icru: 276 };
@@ -41,7 +41,6 @@ const project = ({
 	}) as unknown as EditorJson;
 
 const allSimulators = [SimulatorType.SHIELDHIT, SimulatorType.FLUKA, SimulatorType.GEANT4];
-const zoneSimulators = [SimulatorType.SHIELDHIT, SimulatorType.FLUKA];
 
 const reason = (editorJson: EditorJson, simulator = SimulatorType.SHIELDHIT) =>
 	findEmptyProjectReason(editorJson, simulator);
@@ -65,7 +64,7 @@ test('reports an empty project before anything else', () => {
 test('blocks a zone without figures in simulators that use zones', () => {
 	const emptyZone = project({ zones: [{ uuid: 'zone', name: 'Empty', unionOperations: [[]] }] });
 
-	for (const simulator of zoneSimulators)
+	for (const simulator of ZONE_SIMULATORS)
 		expect(reason(emptyZone, simulator)).toBe(
 			'Add a figure to zone "Empty" in its Zone Operations'
 		);
@@ -78,10 +77,13 @@ test('blocks a World Zone without size in simulators that use it', () => {
 	});
 
 	const flatCylinder = project({
-		world: { geometryType: 'CylinderGeometry', parameters: { radius: 0, depth: 10 } }
+		world: {
+			geometryType: 'HollowCylinderGeometry',
+			parameters: { innerRadius: 0, radius: 0, depth: 10 }
+		}
 	});
 
-	for (const simulator of zoneSimulators) {
+	for (const simulator of ZONE_SIMULATORS) {
 		expect(reason(flatBox, simulator)).toBe(
 			'Set the World Zone size: enter its dimensions or use Calculate to fit it to the zones'
 		);
@@ -92,6 +94,18 @@ test('blocks a World Zone without size in simulators that use it', () => {
 	}
 
 	expect(reason(flatBox, SimulatorType.GEANT4)).toBeUndefined();
+});
+
+test('allows a cylinder World Zone with a zero inner radius', () => {
+	const solidCylinder = project({
+		world: {
+			geometryType: 'HollowCylinderGeometry',
+			parameters: { innerRadius: 0, radius: 10, depth: 10 }
+		}
+	});
+
+	for (const simulator of ZONE_SIMULATORS)
+		expect(reason(solidCylinder, simulator)).toBeUndefined();
 });
 
 test('blocks SHIELD-HIT12A when the project has only vacuum and black hole', () => {
