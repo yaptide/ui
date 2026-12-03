@@ -39,6 +39,7 @@ export const testIds = {
 	dialogContent: (key: string) => `dialog-${key}-content`,
 	dialogAction: (key: string, action: string) => `dialog-${key}-${action}`,
 	dialogInput: (key: string, field: string) => `dialog-${key}-input-${field}`,
+	dialogElement: (key: string, element: string) => `dialog-${key}-element-${element}`,
 	menuButton: (name: string) => `menu-${name}`,
 	menuPopup: (name: string) => `menu-${name}-content`,
 	// NOTE: menu *items* are identified by `CommandButtonProps.name` set on each option

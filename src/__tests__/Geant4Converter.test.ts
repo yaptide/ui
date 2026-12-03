@@ -113,7 +113,7 @@ describe('Geant4 Converter', () => {
 		//check if the version warning is not present
 		expect(
 			await loadFileDialog.findElements(
-				byTestId(testIds.dialogAction('load-file', 'version-warning'))
+				byTestId(testIds.dialogElement('load-file', 'version-warning'))
 			)
 		).toHaveLength(0);
 

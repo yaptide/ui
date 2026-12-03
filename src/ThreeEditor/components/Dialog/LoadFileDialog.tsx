@@ -31,7 +31,7 @@ export function LoadFileDialog({
 						variant='body1'
 						color='error'
 						component={'div'}
-						data-testid={testIds.dialogAction('load-file', 'version-warning')}
+						data-testid={testIds.dialogElement('load-file', 'version-warning')}
 						sx={{
 							marginTop: '1rem',
 							fontWeight: 'bold'
