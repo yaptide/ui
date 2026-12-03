@@ -66,7 +66,7 @@ export abstract class ScoringOutput
 	}
 
 	getTakenDetector(): string | null {
-		return this._detector ?? null;
+		return this.detector?.uuid ?? null;
 	}
 
 	get detector(): Detector | null {
