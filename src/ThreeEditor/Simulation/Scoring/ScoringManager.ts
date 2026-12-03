@@ -166,7 +166,7 @@ export class ScoringManager
 
 	getTakenDetectors(): string[] {
 		return this.outputs
-			.map(output => output.getTakenDetector())
+			.map(output => output.detector?.uuid)
 			.filter((uuid): uuid is string => Boolean(uuid));
 	}
 
