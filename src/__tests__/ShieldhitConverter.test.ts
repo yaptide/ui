@@ -152,7 +152,7 @@ describe('ShieldhitConverter', () => {
 		await driver.wait(
 			until.elementTextMatches(
 				await driver.wait(
-					until.elementLocated(byTestId(testIds.inputFileEditor('geo.dat', 0))),
+					until.elementLocated(byTestId(testIds.inputFileEditor('geo.dat', 'panel'))),
 					15_000
 				),
 				/\S/
@@ -166,7 +166,7 @@ describe('ShieldhitConverter', () => {
 		const regex = /[^a-zA-Z0-9.]/g;
 
 		const geoText = (
-			await inputFileText(driver, testIds.inputFileEditor('geo.dat', 0))
+			await inputFileText(driver, testIds.inputFileEditor('geo.dat', 'panel'))
 		).replace(regex, '');
 
 		const expectedGeoText = readFileSync(
@@ -177,7 +177,7 @@ describe('ShieldhitConverter', () => {
 		expect(geoText).toContain(expectedGeoText);
 
 		const matText = (
-			await inputFileText(driver, testIds.inputFileEditor('mat.dat', 0))
+			await inputFileText(driver, testIds.inputFileEditor('mat.dat', 'panel'))
 		).replace(regex, '');
 
 		const expectedMatText = readFileSync(
@@ -188,7 +188,7 @@ describe('ShieldhitConverter', () => {
 		expect(matText).toContain(expectedMatText);
 
 		const beamText = (
-			await inputFileText(driver, testIds.inputFileEditor('beam.dat', 0))
+			await inputFileText(driver, testIds.inputFileEditor('beam.dat', 'panel'))
 		).replace(regex, '');
 
 		const expectedBeamText = readFileSync(
@@ -200,7 +200,7 @@ describe('ShieldhitConverter', () => {
 		expect(beamText).toContain(expectedBeamText);
 
 		const detectText = (
-			await inputFileText(driver, testIds.inputFileEditor('detect.dat', 0))
+			await inputFileText(driver, testIds.inputFileEditor('detect.dat', 'panel'))
 		).replace(regex, '');
 
 		const expectedDetectText = readFileSync(

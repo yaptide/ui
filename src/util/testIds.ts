@@ -16,7 +16,7 @@ const INPUT_FILE_DOMAIN_KEYS: Record<string, string> = {
 	'geometry.gdml': 'geometry',
 	'run.mac': 'run',
 	'fl_sim.inp': 'fluka-sim',
-	'geo.dat': 'geometry',
+	'geo.dat': 'geometry-dat',
 	'beam.dat': 'beam',
 	'detect.dat': 'detector',
 	'mat.dat': 'materials',
@@ -51,7 +51,7 @@ export const testIds = {
 	simulatorPopover: 'simulator-controls-popover',
 	simulatorOption: (simulator: string) => `simulator-option-${kebab(simulator)}`,
 	inputEditorGenerate: 'input-editor-generate',
-	inputFileEditor: (fileName: string, index: number) => {
+	inputFileEditor: (fileName: string, scope: string, index?: number) => {
 		const key = INPUT_FILE_DOMAIN_KEYS[fileName];
 
 		if (!key && process.env.NODE_ENV !== 'production' && !warnedInputFiles.has(fileName)) {
@@ -59,12 +59,12 @@ export const testIds = {
 			// eslint-disable-next-line no-console
 			console.warn(
 				`[testIds] No domain key for input file "${fileName}". ` +
-					`Falling back to "input-file-editor-file-${index}". ` +
+					`Falling back to "input-file-editor-${kebab(scope)}-file-${index}". ` +
 					`Add the file to INPUT_FILE_DOMAIN_KEYS in src/util/testIds.ts.`
 			);
 		}
 
-		return `input-file-editor-${key ?? `file-${index}`}`;
+		return `input-file-editor-${kebab(scope)}-${key ?? `file-${index}`}`;
 	},
 	projectTitleButton: 'project-title-button'
 } as const;

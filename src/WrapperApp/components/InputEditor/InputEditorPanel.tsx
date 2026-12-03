@@ -217,6 +217,7 @@ export default function InputEditorPanel() {
 			{hasInputFiles ? (
 				<InputFilesEditor
 					inputFiles={inputFiles}
+					testIdScope='panel'
 					detection={lastDetection}
 					requiredFiles={requiredFiles}
 					selectedFiles={selectedFiles}

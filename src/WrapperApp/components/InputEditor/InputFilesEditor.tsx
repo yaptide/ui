@@ -17,6 +17,7 @@ const InputFileCodeEditor = lazy(() =>
 interface InputFilesEditorProps {
 	inputFiles: InputFiles;
 	onChange: (name: string, content: string) => void;
+	testIdScope: string;
 	detection?: SimulatorDetection;
 	requiredFiles?: RequiredInputFiles;
 	selectedFiles?: string[];
@@ -29,6 +30,7 @@ interface InputFilesEditorProps {
 export function InputFilesEditor({
 	inputFiles,
 	onChange,
+	testIdScope,
 	detection,
 	requiredFiles,
 	selectedFiles,
@@ -140,6 +142,7 @@ export function InputFilesEditor({
 									name={name}
 									value={value}
 									index={index}
+									scope={testIdScope}
 									onChange={content => onChange(name, content)}
 								/>
 							</Suspense>

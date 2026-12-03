@@ -10,10 +10,17 @@ interface InputFileCodeEditorProps {
 	name: string;
 	value: string;
 	index: number;
+	scope: string;
 	onChange: (value: string) => void;
 }
 
-export function InputFileCodeEditor({ name, value, index, onChange }: InputFileCodeEditorProps) {
+export function InputFileCodeEditor({
+	name,
+	value,
+	index,
+	scope,
+	onChange
+}: InputFileCodeEditorProps) {
 	const theme = useTheme();
 
 	const [language, setLanguage] = useState<Extension>();
@@ -38,10 +45,10 @@ export function InputFileCodeEditor({ name, value, index, onChange }: InputFileC
 			panelTheme,
 			EditorView.contentAttributes.of({
 				'aria-label': `${name} text field`,
-				'data-testid': testIds.inputFileEditor(name, index)
+				'data-testid': testIds.inputFileEditor(name, scope, index)
 			})
 		];
-	}, [language, panelTheme, name, index]);
+	}, [language, panelTheme, name, scope, index]);
 
 	return (
 		<CodeMirror

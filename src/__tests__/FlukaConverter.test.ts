@@ -147,7 +147,7 @@ describe('Fluka Converter', () => {
 		await driver.wait(
 			until.elementTextMatches(
 				await driver.wait(
-					until.elementLocated(byTestId(testIds.inputFileEditor('fl_sim.inp', 0))),
+					until.elementLocated(byTestId(testIds.inputFileEditor('fl_sim.inp', 'panel'))),
 					15_000
 				),
 				/\S/
@@ -156,7 +156,10 @@ describe('Fluka Converter', () => {
 		);
 
 		//find the text field with config file and check if it is not empty
-		const configText = await inputFileText(driver, testIds.inputFileEditor('fl_sim.inp', 0));
+		const configText = await inputFileText(
+			driver,
+			testIds.inputFileEditor('fl_sim.inp', 'panel')
+		);
 		expect(configText).not.toBe('');
 	}, 50_000);
 });

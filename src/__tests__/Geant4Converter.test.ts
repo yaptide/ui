@@ -147,7 +147,9 @@ describe('Geant4 Converter', () => {
 		await driver.wait(
 			until.elementTextMatches(
 				await driver.wait(
-					until.elementLocated(byTestId(testIds.inputFileEditor('geometry.gdml', 0))),
+					until.elementLocated(
+						byTestId(testIds.inputFileEditor('geometry.gdml', 'panel'))
+					),
 					15_000
 				),
 				/\S/
@@ -156,7 +158,10 @@ describe('Geant4 Converter', () => {
 		);
 
 		//find the text field with config file and check if it is not empty
-		const configText = await inputFileText(driver, testIds.inputFileEditor('geometry.gdml', 0));
+		const configText = await inputFileText(
+			driver,
+			testIds.inputFileEditor('geometry.gdml', 'panel')
+		);
 		expect(configText).not.toBe('');
 	}, 50_000);
 });

@@ -120,6 +120,7 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 							<Divider />
 							<InputFilesEditor
 								inputFiles={modalInputFiles}
+								testIdScope='modal'
 								onChange={(name, content) =>
 									setInputFiles(
 										old => ({ ...old, [name]: content }) as SimulationInputFiles
