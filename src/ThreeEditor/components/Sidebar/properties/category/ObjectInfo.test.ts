@@ -30,10 +30,22 @@ describe('ObjectInfo name field', () => {
 		await element.click();
 	};
 
-	const expandAccordion = (title: string) =>
-		clickVisible(
-			`//*[contains(@class, 'MuiAccordionSummary-root')][normalize-space() = '${title}']`
+	const expandAccordion = async (title: string) => {
+		const summaryXPath = `//*[contains(@class, 'MuiAccordionSummary-root')][normalize-space() = '${title}']`;
+		const summary = await driver.wait(until.elementLocated(By.xpath(summaryXPath)), 5_000);
+		await driver.wait(until.elementIsVisible(summary), 5_000);
+
+		if ((await summary.getAttribute('aria-expanded')) !== 'true') await summary.click();
+
+		await driver.wait(
+			until.elementLocated(
+				By.xpath(
+					`${summaryXPath}/ancestor::div[contains(@class, 'MuiAccordion-root')][1]/div[contains(@class, 'MuiCollapse-entered')]`
+				)
+			),
+			5_000
 		);
+	};
 
 	const clickAddButton = (label: string) =>
 		clickVisible(`//button[normalize-space() = '${label}']`);
