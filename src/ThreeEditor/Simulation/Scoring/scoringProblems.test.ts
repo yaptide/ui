@@ -1,5 +1,5 @@
 import { EditorJson } from '../../js/EditorJson';
-import { findScoringProblems } from './scoringProblems';
+import { describeScoringProblems, findScoringProblems } from './scoringProblems';
 
 const DETECTOR = 'detector-uuid';
 const ZONE = 'zone-uuid';
@@ -83,6 +83,36 @@ describe('findScoringProblems', () => {
 			'Output "first" has no detector selected.',
 			'Quantity "a" in output "first" has Filter checked but no filter selected.',
 			'Quantity "b" in output "second" has Filter checked but no filter selected.'
+		]);
+	});
+});
+
+describe('describeScoringProblems', () => {
+	test('returns undefined when there are no problems', () => {
+		expect(
+			describeScoringProblems(editorJson([output({ detectorUuid: DETECTOR })]))
+		).toBeUndefined();
+	});
+
+	test('puts each problem on its own line', () => {
+		expect(describeScoringProblems(editorJson([output({}, [{ name: 'q', filter: '' }])]))).toBe(
+			[
+				'Output "out" has no detector selected.',
+				'Quantity "q" in output "out" has Filter checked but no filter selected.'
+			].join('\n')
+		);
+	});
+
+	test('shows the first five problems and counts the rest', () => {
+		const outputs = Array.from({ length: 7 }, (_, i) => ({ ...output({}), name: `o${i}` }));
+
+		expect(describeScoringProblems(editorJson(outputs))?.split('\n')).toEqual([
+			'Output "o0" has no detector selected.',
+			'Output "o1" has no detector selected.',
+			'Output "o2" has no detector selected.',
+			'Output "o3" has no detector selected.',
+			'Output "o4" has no detector selected.',
+			'…and 2 more.'
 		]);
 	});
 });

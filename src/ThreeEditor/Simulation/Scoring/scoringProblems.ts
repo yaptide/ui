@@ -2,6 +2,21 @@ import { EditorJson } from '../../js/EditorJson';
 import { CommonScoringOutputJSON } from './CommonScoringOutput';
 import { SCORING_TYPE_ENUM } from './ScoringOutputTypes';
 
+const SHOWN_PROBLEMS = 5;
+
+export function describeScoringProblems(editorJson: EditorJson): string | undefined {
+	const problems = findScoringProblems(editorJson);
+
+	if (problems.length === 0) return undefined;
+
+	const hidden = problems.length - SHOWN_PROBLEMS;
+
+	return [
+		...problems.slice(0, SHOWN_PROBLEMS),
+		...(hidden > 0 ? [`…and ${hidden} more.`] : [])
+	].join('\n');
+}
+
 export function findScoringProblems(editorJson: EditorJson): string[] {
 	const { detectorManager, zoneManager, scoringManager } = editorJson;
 	const detectorUuids = new Set(detectorManager.detectors.map(detector => detector.uuid));
