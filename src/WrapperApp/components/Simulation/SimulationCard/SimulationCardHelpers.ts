@@ -6,8 +6,11 @@ import { useLoader } from '../../../../services/LoaderService';
 import { useRemoteWorkerSimulation } from '../../../../services/RemoteWorkerSimulationContextProvider';
 import { titleToKebabCase } from '../../../../ThreeEditor/components/Dialog/CustomDialog';
 import { YaptideEditor } from '../../../../ThreeEditor/js/YaptideEditor';
+import { JobLogs } from '../../../../types/RequestTypes';
 import { JobStatusData, SimulationInputFiles, StatusState } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
+
+const NO_LOGS_MESSAGE = 'No log files are available for this simulation';
 
 interface SimulationCardHelpersProps {
 	loadResults: ((jobId: string | null) => void) | undefined;
@@ -70,16 +73,26 @@ const SimulationCardHelpers = ({
 	const onClickShowError = async (simulation: JobStatusData<StatusState.FAILED>) => {
 		const errorWindow = window.open();
 
-		const logfile = await getJobLogs(simulation).catch(() => undefined);
-
-		if (!logfile || Object.keys(logfile.logfiles).length === 0) {
+		const closeWithError = (message: string) => {
 			errorWindow?.close();
-			enqueueSnackbar('No log files are available for this simulation', { variant: 'error' });
+			enqueueSnackbar(message, { variant: 'error' });
+		};
 
-			return;
+		let logfile: JobLogs | undefined;
+
+		try {
+			logfile = await getJobLogs(simulation);
+		} catch (error) {
+			const logsNotFound = error instanceof Response && error.status === 404;
+
+			return closeWithError(logsNotFound ? NO_LOGS_MESSAGE : 'Could not load the log files');
 		}
 
-		const logfiles = Object.entries(logfile.logfiles).map(([key, value]) => {
+		const logfileEntries = Object.entries(logfile?.logfiles ?? {});
+
+		if (logfileEntries.length === 0) return closeWithError(NO_LOGS_MESSAGE);
+
+		const logfiles = logfileEntries.map(([key, value]) => {
 			return `<details><summary><h2 style="display: inline;">${key}</h2></summary><pre>${value}</pre></details>`;
 		});
 
