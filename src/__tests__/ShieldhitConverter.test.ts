@@ -7,6 +7,12 @@ import chrome from 'selenium-webdriver/chrome';
 import { activeNavItem, byTestId, waitForVisibleByTestId } from '../test/seleniumUtils';
 import { testIds } from '../util/testIds';
 
+const inputFileText = async (driver: WebDriver, id: string) =>
+	driver.executeScript<string>(
+		'const tile = arguments[0].cmTile ?? arguments[0].cmView; return (tile.root ?? tile.rootView).view.state.doc.toString();',
+		await driver.findElement(byTestId(id))
+	);
+
 describe('ShieldhitConverter', () => {
 	let driver: WebDriver;
 
@@ -145,7 +151,10 @@ describe('ShieldhitConverter', () => {
 		//wait until the text has appeared in the first text field
 		await driver.wait(
 			until.elementTextMatches(
-				driver.findElement(byTestId(testIds.inputFileEditor('geo.dat', 0))),
+				await driver.wait(
+					until.elementLocated(byTestId(testIds.inputFileEditor('geo.dat', 0))),
+					15_000
+				),
 				/\S/
 			),
 			10_000
@@ -157,7 +166,7 @@ describe('ShieldhitConverter', () => {
 		const regex = /[^a-zA-Z0-9.]/g;
 
 		const geoText = (
-			await driver.findElement(byTestId(testIds.inputFileEditor('geo.dat', 0))).getText()
+			await inputFileText(driver, testIds.inputFileEditor('geo.dat', 0))
 		).replace(regex, '');
 
 		const expectedGeoText = readFileSync(
@@ -168,7 +177,7 @@ describe('ShieldhitConverter', () => {
 		expect(geoText).toContain(expectedGeoText);
 
 		const matText = (
-			await driver.findElement(byTestId(testIds.inputFileEditor('mat.dat', 0))).getText()
+			await inputFileText(driver, testIds.inputFileEditor('mat.dat', 0))
 		).replace(regex, '');
 
 		const expectedMatText = readFileSync(
@@ -179,7 +188,7 @@ describe('ShieldhitConverter', () => {
 		expect(matText).toContain(expectedMatText);
 
 		const beamText = (
-			await driver.findElement(byTestId(testIds.inputFileEditor('beam.dat', 0))).getText()
+			await inputFileText(driver, testIds.inputFileEditor('beam.dat', 0))
 		).replace(regex, '');
 
 		const expectedBeamText = readFileSync(
@@ -191,7 +200,7 @@ describe('ShieldhitConverter', () => {
 		expect(beamText).toContain(expectedBeamText);
 
 		const detectText = (
-			await driver.findElement(byTestId(testIds.inputFileEditor('detect.dat', 0))).getText()
+			await inputFileText(driver, testIds.inputFileEditor('detect.dat', 0))
 		).replace(regex, '');
 
 		const expectedDetectText = readFileSync(

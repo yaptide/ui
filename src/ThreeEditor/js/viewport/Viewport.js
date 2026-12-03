@@ -167,10 +167,17 @@ export function Viewport(
 
 	let cachedRenderer = null;
 
-	function render(renderer = cachedRenderer) {
-		if (!config.visible) return;
-
-		cachedRenderer = renderer;
+	// Draws the current scene state into an arbitrary 2D context. Used by the on-screen `render()`
+	// (with every helper shown) and by the export path (with selected helpers optionally hidden).
+	// This intentionally ignores `config.visible` so an invisible viewport can still be exported.
+	function drawInto(targetContext, width, height, renderer, options = {}) {
+		const {
+			skipViewHelpers = false,
+			skipSceneHelpers = false,
+			hideGrid = false,
+			hideSelectionBox = false,
+			hideEditorHelpers = false
+		} = options;
 
 		if (!renderer) return;
 
@@ -178,36 +185,68 @@ export function Viewport(
 		// by default grid plane lies within XZ plane
 		grid.rotation.copy(gridRotation ?? new THREE.Euler(0, 0, 0));
 
-		renderer.setSize(canvas.width, canvas.height);
+		renderer.setSize(width, height);
 
-		renderer.autoClear = false;
+		const gridVisibility = grid.visible;
+		const selectionBoxVisibility = selectionBox.visible;
+		const editorHelpersVisibility = hideEditorHelpers
+			? Object.values(editor.helpers).map(helper => [helper, helper.visible])
+			: [];
 
-		renderer.clear();
+		try {
+			renderer.autoClear = false;
+			renderer.clear();
 
-		if (clipPlane && viewClipPlane) renderer.render(viewClipPlane.scene, camera);
-		else {
-			renderer.render(detectorManager, camera);
+			if (clipPlane && viewClipPlane) renderer.render(viewClipPlane.scene, camera);
+			else {
+				renderer.render(detectorManager, camera);
 
-			renderer.render(scene, camera);
+				renderer.render(scene, camera);
 
-			renderer.render(specialComponentsManager, camera);
+				renderer.render(specialComponentsManager, camera);
 
-			renderer.render(zoneManager, camera);
+				renderer.render(zoneManager, camera);
+			}
+
+			planeHelpers.visible = showPlaneHelpers;
+
+			if (hideGrid) grid.visible = false;
+
+			if (hideSelectionBox) selectionBox.visible = false;
+
+			if (hideEditorHelpers)
+				editorHelpersVisibility.forEach(([helper]) => (helper.visible = false));
+
+			// `sceneHelpers` holds every helper overlay (beam, world-zone boundary, plane/camera/light
+			// helpers). The object-only export skips it entirely, keeping just the simulation geometry.
+			if (!skipSceneHelpers)
+				callWithHidden(viewClipPlane?.planeHelper, () => {
+					renderer.render(sceneHelpers, camera);
+				});
+
+			if (!skipViewHelpers) {
+				renderer.render(sceneViewHelpers, camera);
+
+				viewHelper.render(renderer);
+			}
+		} finally {
+			grid.visible = gridVisibility;
+			selectionBox.visible = selectionBoxVisibility;
+			editorHelpersVisibility.forEach(([helper, visible]) => (helper.visible = visible));
+			renderer.autoClear = true;
 		}
 
-		planeHelpers.visible = showPlaneHelpers;
+		targetContext.drawImage(renderer.domElement, 0, 0);
+	}
 
-		callWithHidden(viewClipPlane?.planeHelper, () => {
-			renderer.render(sceneHelpers, camera);
-		});
+	function render(renderer = cachedRenderer) {
+		if (!config.visible) return;
 
-		renderer.render(sceneViewHelpers, camera);
+		cachedRenderer = renderer;
 
-		viewHelper.render(renderer);
+		if (!renderer) return;
 
-		renderer.autoClear = true;
-
-		context.drawImage(renderer.domElement, 0, 0);
+		drawInto(context, canvas.width, canvas.height, renderer);
 	}
 
 	function animate(delta) {
@@ -588,7 +627,9 @@ export function Viewport(
 	return {
 		...this,
 		render,
+		drawInto,
 		container,
+		canvas,
 		controls,
 		viewHelper,
 		animate,

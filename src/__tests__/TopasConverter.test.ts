@@ -19,6 +19,11 @@ import chrome from 'selenium-webdriver/chrome';
  * current UI and migrate every selector to `byTestId()` / `src/util/testIds.ts`,
  * instead of relying on ARIA or DOM structure.
  */
+const inputFileText = async (driver: WebDriver, name: string) =>
+	driver.executeScript<string>(
+		'const tile = arguments[0].cmTile ?? arguments[0].cmView; return (tile.root ?? tile.rootView).view.state.doc.toString();',
+		await driver.findElement(By.xpath(`//*[@aria-label = '${name} text field']`))
+	);
 
 describe('TopasConverter', () => {
 	let driver: WebDriver;
@@ -126,7 +131,7 @@ describe('TopasConverter', () => {
 		//check if the first example is "Proton pencil beam in water"
 		//text is located in element with id corresponding to aria-labelledby of the list element
 		const exampleLabel = await openProjectWidget.findElement(
-			By.id(await firstExample.getAttribute('aria-labelledby'))
+			By.id((await firstExample.getAttribute('aria-labelledby')) ?? '')
 		);
 		expect(await exampleLabel.getText()).toBe('Proton pencil beam in water');
 
@@ -205,9 +210,7 @@ describe('TopasConverter', () => {
 		//wait until the text has appeared in the first text field
 		await driver.wait(
 			until.elementTextMatches(
-				driver.findElement(
-					By.xpath("//textarea[@aria-label = 'topas_config.txt text field']")
-				),
+				driver.findElement(By.xpath("//*[@aria-label = 'topas_config.txt text field']")),
 				/\S/
 			),
 			10_000
@@ -215,9 +218,7 @@ describe('TopasConverter', () => {
 
 		//find the text field with config file and check if it is not empty
 
-		const configText = await driver
-			.findElement(By.xpath("//textarea[@aria-label = 'topas_config.txt text field']"))
-			.getText();
+		const configText = await inputFileText(driver, 'topas_config.txt');
 		expect(configText).not.toBe('');
 	}, 50_000);
 });

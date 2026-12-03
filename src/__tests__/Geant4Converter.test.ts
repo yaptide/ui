@@ -4,6 +4,12 @@ import chrome from 'selenium-webdriver/chrome';
 import { activeNavItem, byTestId, waitForVisibleByTestId } from '../test/seleniumUtils';
 import { testIds } from '../util/testIds';
 
+const inputFileText = async (driver: WebDriver, id: string) =>
+	driver.executeScript<string>(
+		'const tile = arguments[0].cmTile ?? arguments[0].cmView; return (tile.root ?? tile.rootView).view.state.doc.toString();',
+		await driver.findElement(byTestId(id))
+	);
+
 describe('Geant4 Converter', () => {
 	let driver: WebDriver;
 
@@ -140,16 +146,17 @@ describe('Geant4 Converter', () => {
 		//wait until the text has appeared in the first text field
 		await driver.wait(
 			until.elementTextMatches(
-				driver.findElement(byTestId(testIds.inputFileEditor('geometry.gdml', 0))),
+				await driver.wait(
+					until.elementLocated(byTestId(testIds.inputFileEditor('geometry.gdml', 0))),
+					15_000
+				),
 				/\S/
 			),
 			10_000
 		);
 
 		//find the text field with config file and check if it is not empty
-		const configText = await driver
-			.findElement(byTestId(testIds.inputFileEditor('geometry.gdml', 0)))
-			.getText();
+		const configText = await inputFileText(driver, testIds.inputFileEditor('geometry.gdml', 0));
 		expect(configText).not.toBe('');
 	}, 50_000);
 });

@@ -49,7 +49,7 @@ describe('Project Menu', () => {
 
 		const newOption = await driver
 			.findElement(byTestId(testIds.menuPopup('project')))
-			.findElement(byTestId(testIds.menuItem('project', 0)));
+			.findElement(byTestId('project-new'));
 		await newOption.click();
 
 		// Creating new project clears previous state, acknowledge the alert

@@ -17,7 +17,7 @@ export function ExamplePanel({ setTabsValue }: ExamplePanelProps) {
 				<Box
 					key={simulator}
 					data-testid={testIds.examplesSection(simulator)}
-					sx={{ marginBottom: 4, width: '500px' }}>
+					sx={{ marginBottom: 4, width: '100%', maxWidth: '500px' }}>
 					<Typography variant='h5'>{simulator.toUpperCase()}</Typography>
 					<Divider sx={{ marginTop: 1, marginBottom: 1 }} />
 					<Box>

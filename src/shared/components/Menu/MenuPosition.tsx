@@ -8,19 +8,20 @@ import { CommandButtonProps } from '../../../util/Ui/CommandButtonProps';
 type MenuPositionProps = {
 	label: string;
 	idx: number;
-	name?: string;
 	openIdx: number;
 	setOpenIdx: (open: number) => void;
 	options: CommandButtonProps[][];
+	/** Optional stable id used for E2E selectors (`data-testid` on the button and menu). */
+	name?: string;
 };
 
 export default function MenuPosition({
 	label,
 	idx,
-	name,
 	openIdx,
 	setOpenIdx,
-	options
+	options,
+	name
 }: MenuPositionProps) {
 	const theme = useTheme();
 	const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -42,8 +43,6 @@ export default function MenuPosition({
 		else setAnchorEl(null);
 	}, [openIdx, idx]);
 
-	let menuItemIndex = -1;
-
 	return (
 		<>
 			<Button
@@ -58,6 +57,7 @@ export default function MenuPosition({
 				onMouseOver={handleEnter}
 				disableRipple>
 				<Typography
+					id={`menu-${idx.toString()}-label`}
 					sx={{
 						textTransform: 'initial'
 					}}>
@@ -73,29 +73,23 @@ export default function MenuPosition({
 				slotProps={{ list: { dense: true } }}>
 				{options.map((section, row) => (
 					<Box key={row}>
-						{section.map((option, optionIdx) => {
-							menuItemIndex += 1;
-
-							return (
-								<MenuItem
-									sx={{
-										fontSize: '.75rem',
-										lineHeight: '1rem',
-										padding: '.2rem .5rem',
-										minWidth: '120px'
-									}}
-									data-testid={
-										name ? testIds.menuItem(name, menuItemIndex) : undefined
-									}
-									key={optionIdx}
-									onClick={() => {
-										handleClose(option.onClick);
-									}}
-									disabled={option.disabled}>
-									{option.label}
-								</MenuItem>
-							);
-						})}
+						{section.map((option, idx) => (
+							<MenuItem
+								sx={{
+									fontSize: '.75rem',
+									lineHeight: '1rem',
+									padding: '.2rem .5rem',
+									minWidth: '120px'
+								}}
+								key={idx}
+								data-testid={option.name}
+								onClick={() => {
+									handleClose(option.onClick);
+								}}
+								disabled={option.disabled}>
+								{option.label}
+							</MenuItem>
+						))}
 						{row < options.length - 1 && <Divider />}
 					</Box>
 				))}

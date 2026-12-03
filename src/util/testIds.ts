@@ -39,9 +39,12 @@ export const testIds = {
 	dialogContent: (key: string) => `dialog-${key}-content`,
 	dialogAction: (key: string, action: string) => `dialog-${key}-${action}`,
 	dialogInput: (key: string, field: string) => `dialog-${key}-input-${field}`,
-	menuButton: (name: string) => `menu-${name}-button`,
-	menuPopup: (name: string) => `menu-${name}-popup`,
-	menuItem: (name: string, index: number) => `menu-${name}-item-${index}`,
+	menuButton: (name: string) => `menu-${name}`,
+	menuPopup: (name: string) => `menu-${name}-content`,
+	// NOTE: menu *items* are identified by `CommandButtonProps.name` set on each option
+	// (e.g. 'project-new', 'export-image') and rendered as `data-testid={option.name}` by
+	// MenuPosition. This is the one documented exception to the central registry above:
+	// the value lives on the command, not here.
 	simulatorStatus: 'simulator-controls-status',
 	simulatorSelect: 'simulator-controls-select',
 	simulatorRun: 'simulator-controls-run',
