@@ -39,17 +39,18 @@ describe('Editor sidebar', () => {
 	async function addFromObjectMenu(label: string) {
 		await driver.findElement(By.id('menu-button-21')).click();
 
-		const option = await driver.wait(
-			until.elementLocated(By.xpath(`//*[@id = 'menu-content-21']//li[text() = '${label}']`)),
-			5_000
-		);
-		await driver.wait(until.elementIsVisible(option), 5_000);
-		await option.click();
-
+		const menu = await driver.wait(until.elementLocated(By.id('menu-content-21')), 5_000);
+		const paper = await menu.findElement(By.css('.MuiPaper-root'));
 		await driver.wait(
-			until.stalenessOf(await driver.findElement(By.id('menu-content-21'))),
+			async () =>
+				(await paper.getCssValue('transform')) === 'none' &&
+				(await paper.getCssValue('opacity')) === '1',
 			5_000
 		);
+
+		await menu.findElement(By.xpath(`.//li[text() = '${label}']`)).click();
+
+		await driver.wait(until.stalenessOf(menu), 5_000);
 	}
 
 	async function waitForTreeItemHidden(title: string, name: string) {

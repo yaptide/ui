@@ -13,6 +13,7 @@ import {
 	useTheme
 } from '@mui/material';
 import {
+  KeyboardEvent,
 	createContext,
 	ReactNode,
 	useCallback,
@@ -24,7 +25,6 @@ import {
 } from 'react';
 import { Vector2 } from 'three';
 import { Vector3 } from 'three/src/math/Vector3.js';
-
 import { StyledExclusiveToggleButtonGroup } from '../../../../../shared/components/StyledExclusiveToggleButtonGroup';
 import { InfoTooltip } from '../../../../../shared/components/tooltip/InfoTooltip';
 import {
@@ -247,6 +247,7 @@ interface TextPropertyFieldProps {
 	value: string;
 	onChange: (value: string) => void;
 	onBlur?: () => void;
+	onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
 export function TextPropertyField(props: TextPropertyFieldProps) {
@@ -258,6 +259,7 @@ export function TextPropertyField(props: TextPropertyFieldProps) {
 				value={props.value}
 				onChange={event => props.onChange(event.target.value)}
 				onBlur={props.onBlur}
+				onKeyDown={props.onKeyDown}
 			/>
 		</PropertyField>
 	);
