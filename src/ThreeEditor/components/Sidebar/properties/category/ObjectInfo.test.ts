@@ -1,6 +1,9 @@
 import { Builder, By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
 
+import { byTestId } from '../../../../../test/seleniumUtils';
+import { testIds } from '../../../../../util/testIds';
+
 describe('ObjectInfo name field', () => {
 	let driver: WebDriver;
 
@@ -25,6 +28,13 @@ describe('ObjectInfo name field', () => {
 
 	const clickVisible = async (xpath: string) => {
 		const element = await driver.wait(until.elementLocated(By.xpath(xpath)), 5_000);
+		await driver.wait(until.elementIsVisible(element), 5_000);
+		await driver.wait(until.elementIsEnabled(element), 5_000);
+		await element.click();
+	};
+
+	const clickTestId = async (id: string) => {
+		const element = await driver.wait(until.elementLocated(byTestId(id)), 5_000);
 		await driver.wait(until.elementIsVisible(element), 5_000);
 		await driver.wait(until.elementIsEnabled(element), 5_000);
 		await element.click();
@@ -57,7 +67,7 @@ describe('ObjectInfo name field', () => {
 	test('name gets a unique suffix only after Enter', async () => {
 		await driver.get('http://localhost:3000');
 
-		await clickVisible("//div[@aria-label = 'Editor']");
+		await clickTestId(testIds.navItem('editor'));
 		await expandAccordion('Figures');
 
 		await clickAddButton('Box');
