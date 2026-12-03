@@ -34,20 +34,26 @@ function findGeometryReason(editorJson: EditorJson, simulator: SimulatorType): s
 	const { zoneManager, materialManager } = editorJson;
 	const zones: ZoneJSON[] = zoneManager.zones;
 
-	// A zone without figures has no shape: the job hangs until the 5-minute backend timeout.
+	// A zone without figures is not supported by SHIELD-HIT12A or FLUKA, so it is caught here.
+	// SHIELD-HIT12A never finishes: it stays on the first primary particle.
+	// FLUKA gets a region without a body expression.
 	const zoneWithoutFigures = zones.find(zone => !hasFigures(zone));
 
 	if (zoneWithoutFigures)
 		return `Add a figure to zone "${zoneWithoutFigures.name}" in its Zone Operations`;
 
-	// mat.dat gets every material except vacuum and black hole. With nothing else
-	// it is empty and SHIELD-HIT12A stops with "mat.dat seems to be empty".
-	const hasRealMaterial = materialManager.materials.some(isRealMaterial);
+	if (simulator === SimulatorType.SHIELDHIT) {
+		// SHIELD-HIT12A needs at least one material in mat.dat, where vacuum and black hole
+		// are not written. Without one it stops with "mat.dat seems to be empty".
+		const hasRealMaterial = materialManager.materials.some(isRealMaterial);
 
-	if (simulator === SimulatorType.SHIELDHIT && !hasRealMaterial)
-		return 'SHIELD-HIT12A needs a material other than vacuum: add a zone or change the World Zone material';
+		if (!hasRealMaterial)
+			return 'SHIELD-HIT12A needs a material other than vacuum: add a zone or change the World Zone material';
+	}
 
-	// A World Zone without size makes the job hang until the backend timeout.
+	// Both simulators need the World Zone to enclose the geometry. With a zero size,
+	// SHIELD-HIT12A stays on the first primary particle (box) or stops with
+	// "Too many particles lost in undefined zones" (cylinder).
 	// Calculate fits it to the zones, so it is suggested only when there are zones.
 	const worldZoneSize = Object.entries(zoneManager.worldZone.geometryData.parameters).filter(
 		([key]) => WORLD_ZONE_SIZE_PARAMETERS.includes(key)
@@ -71,16 +77,18 @@ function findScoringReason(editorJson: EditorJson): string | undefined {
 	const { scoringManager, detectorManager, zoneManager } = editorJson;
 	const outputs: OutputJSON[] = scoringManager.outputs;
 
-	// Without outputs there are no result files and the job fails.
+	// SHIELD-HIT12A stops with "No 'Output' keyword found", and FLUKA has nothing to score.
 	if (outputs.length === 0) return 'Add an output with a quantity in the Scoring tab';
 
-	// One output without a quantity fails the whole SHIELD-HIT12A job.
+	// SHIELD-HIT12A stops with "No 'Quantity' set in estimator", even when other outputs
+	// are complete. FLUKA writes no scoring card for the output, so it has no result.
 	const outputWithoutQuantities = outputs.find(output => output.quantities.length === 0);
 
 	if (outputWithoutQuantities)
 		return `Add a quantity to output "${outputWithoutQuantities.name}" or remove the output`;
 
-	// A missing detector or zone gives a 500 on submit or a job stuck in RUNNING.
+	// SHIELD-HIT12A crashes with a segmentation fault on an output without a detector,
+	// FLUKA skips the output, and the converter rejects a detector that was removed.
 	// The World Zone is not in `zones`, as in the editor's zone picker.
 	const detectorUuids = new Set(detectorManager.detectors.map(detector => detector.uuid));
 	const zoneUuids = new Set(zoneManager.zones.map(zone => zone.uuid));
