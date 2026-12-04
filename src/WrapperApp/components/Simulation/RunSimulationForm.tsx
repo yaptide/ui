@@ -29,6 +29,7 @@ import { DownloadManagerStatus } from '../../../Geant4Worker/Geant4DatasetManage
 import { usePythonConverter } from '../../../PythonConverter/PythonConverterService';
 import { useAuth } from '../../../services/AuthService';
 import { useSharedDatasetManager } from '../../../services/Geant4DatasetContextProvider';
+import { MAX_LOCAL_GEANT4_WORKERS } from '../../../services/Geant4LocalWorkerSimulationService';
 import { useInputFiles } from '../../../services/InputFilesContextProvider';
 import { useStore } from '../../../services/StoreService';
 import StyledAccordion from '../../../shared/components/StyledAccordion';
@@ -228,7 +229,12 @@ export function RunSimulationForm({
 		(simulationSourceType === 'files'
 			? (filesTitle ?? 'Input files')
 			: (editorJson?.project.title ?? ''));
-	const [nTasksInput, setNTasksInput] = useState('1');
+
+	const defaultTasksCount =
+		typeof navigator !== 'undefined' && navigator.hardwareConcurrency
+			? Math.max(1, Math.min(navigator.hardwareConcurrency - 1, MAX_LOCAL_GEANT4_WORKERS))
+			: 1;
+	const [nTasksInput, setNTasksInput] = useState(String(defaultTasksCount));
 	const nTasks = parsePositiveInteger(nTasksInput);
 	const [arrayHeader, setArrayHeader] = useState<string>('');
 	const [collectHeader, setCollectHeader] = useState<string>('');
@@ -238,7 +244,7 @@ export function RunSimulationForm({
 	const { isConverterReady } = usePythonConverter();
 	const { managerState: geant4DownloadManagerState } = useSharedDatasetManager();
 	const runsGeant4 = runSimulator === SimulatorType.GEANT4;
-	const effectiveNTasks = runsGeant4 ? 1 : nTasks;
+	const effectiveNTasks = nTasks;
 	const runType: SimulationRunType = runsGeant4 ? 'direct' : simulationRunType;
 
 	const findBlockReason = () => {
@@ -416,15 +422,15 @@ export function RunSimulationForm({
 								size='small'
 								type='number'
 								label='Number of tasks'
-								disabled={runSimulator === SimulatorType.GEANT4}
 								error={isNaN(effectiveNTasks)}
-								value={
-									runSimulator === SimulatorType.GEANT4
-										? effectiveNTasks
-										: nTasksInput
-								}
+								value={nTasksInput}
 								onChange={e => setNTasksInput(e.target.value)}
 								slotProps={{ htmlInput: { min: 1 } }}
+								helperText={
+									runsGeant4 && typeof navigator !== 'undefined'
+										? `Parallel Web Workers (safe limit: ${MAX_LOCAL_GEANT4_WORKERS}, CPU cores: ${navigator.hardwareConcurrency || 'unknown'})`
+										: undefined
+								}
 							/>
 							<TextField
 								size='small'
