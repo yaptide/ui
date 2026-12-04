@@ -2,16 +2,25 @@ import { useTheme } from '@mui/material';
 import CodeMirror, { EditorView, Extension } from '@uiw/react-codemirror';
 import { useEffect, useMemo, useState } from 'react';
 
+import { testIds } from '../../../util/testIds';
 import { loadLanguageForFile } from './inputFileLanguages';
 import { searchPanelTheme } from './searchPanelTheme';
 
 interface InputFileCodeEditorProps {
 	name: string;
 	value: string;
+	index: number;
+	scope: string;
 	onChange: (value: string) => void;
 }
 
-export function InputFileCodeEditor({ name, value, onChange }: InputFileCodeEditorProps) {
+export function InputFileCodeEditor({
+	name,
+	value,
+	index,
+	scope,
+	onChange
+}: InputFileCodeEditorProps) {
 	const theme = useTheme();
 
 	const [language, setLanguage] = useState<Extension>();
@@ -34,9 +43,12 @@ export function InputFileCodeEditor({ name, value, onChange }: InputFileCodeEdit
 		return [
 			...(language ? [language] : []),
 			panelTheme,
-			EditorView.contentAttributes.of({ 'aria-label': `${name} text field` })
+			EditorView.contentAttributes.of({
+				'aria-label': `${name} text field`,
+				'data-testid': testIds.inputFileEditor(name, scope, index)
+			})
 		];
-	}, [language, panelTheme, name]);
+	}, [language, panelTheme, name, scope, index]);
 
 	return (
 		<CodeMirror

@@ -2,6 +2,7 @@ import { Box, Button, Divider, Menu, MenuItem, useTheme } from '@mui/material';
 import Typography from '@mui/material/Typography';
 import { MouseEvent, useEffect, useState } from 'react';
 
+import { testIds } from '../../../util/testIds';
 import { CommandButtonProps } from '../../../util/Ui/CommandButtonProps';
 
 type MenuPositionProps = {
@@ -48,7 +49,7 @@ export default function MenuPosition({
 				variant='text'
 				sx={{ color: theme.palette.text.primary }}
 				id={'menu-button-' + idx.toString()}
-				data-testid={name ? `menu-${name}` : undefined}
+				data-testid={name ? testIds.menuButton(name) : undefined}
 				aria-controls={Boolean(anchorEl) ? 'menu-content-' + idx.toString() : undefined}
 				aria-haspopup='true'
 				aria-expanded={Boolean(anchorEl) ? 'true' : undefined}
@@ -65,7 +66,7 @@ export default function MenuPosition({
 			</Button>
 			<Menu
 				id={'menu-content-' + idx.toString()}
-				data-testid={name ? `menu-${name}-content` : undefined}
+				data-testid={name ? testIds.menuPopup(name) : undefined}
 				anchorEl={anchorEl}
 				open={Boolean(anchorEl)}
 				onClose={() => handleClose()}

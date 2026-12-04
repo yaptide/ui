@@ -67,6 +67,7 @@ export function ExportImageDialog({
 	return (
 		<CustomDialog
 			onClose={onClose}
+			testId='export-image'
 			title='Export view as PNG'
 			contentText='The active 3D view will be exported as an opaque PNG file.'
 			body={

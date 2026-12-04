@@ -11,6 +11,7 @@ import { useInputFiles } from '../../../services/InputFilesContextProvider';
 import { useStore } from '../../../services/StoreService';
 import { addCustomStoppingPowerTableToEditorJSON } from '../../../ThreeEditor/Simulation/CustomStoppingPower/CustomStoppingPower';
 import { SimulatorNames, SimulatorType } from '../../../types/RequestTypes';
+import { testIds } from '../../../util/testIds';
 import { reportScoringProblems } from '../../reportScoringProblems';
 import { DragDropFiles } from './DragDropFiles';
 import { InputFilesEditor } from './InputFilesEditor';
@@ -133,7 +134,7 @@ export default function InputEditorPanel() {
 						marginBottom: theme.spacing(2)
 					}}>
 					<LoadingButton
-						id='generate-from-editor'
+						data-testid={testIds.inputEditorGenerate}
 						color='primary'
 						loading={!isConverterReady}
 						variant='contained'
@@ -227,6 +228,7 @@ export default function InputEditorPanel() {
 			{hasInputFiles ? (
 				<InputFilesEditor
 					inputFiles={inputFiles}
+					testIdScope='panel'
 					detection={lastDetection}
 					requiredFiles={requiredFiles}
 					selectedFiles={selectedFiles}

@@ -1,13 +1,16 @@
 import * as fs from 'node:fs';
 
 import { readFileSync } from 'fs';
-import { Builder, By, until, WebDriver } from 'selenium-webdriver';
+import { Builder, until, WebDriver } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
 
-const inputFileText = async (driver: WebDriver, name: string) =>
+import { activeNavItem, byTestId, waitForVisibleByTestId } from '../test/seleniumUtils';
+import { testIds } from '../util/testIds';
+
+const inputFileText = async (driver: WebDriver, id: string) =>
 	driver.executeScript<string>(
 		'const tile = arguments[0].cmTile ?? arguments[0].cmView; return (tile.root ?? tile.rootView).view.state.doc.toString();',
-		await driver.findElement(By.xpath(`//*[@aria-label = '${name} text field']`))
+		await driver.findElement(byTestId(id))
 	);
 
 describe('ShieldhitConverter', () => {
@@ -36,18 +39,11 @@ describe('ShieldhitConverter', () => {
 
 		// Wait for the application to load
 		expect(
-			await driver.wait(
-				until.elementLocated(
-					By.xpath("//div[@aria-label = 'Navigation drawer for the YAPTIDE application']")
-				),
-				5_000
-			)
+			await driver.wait(until.elementLocated(byTestId(testIds.navDrawer)), 5_000)
 		).toBeTruthy();
 
 		// Find and click the "Examples" button
-		const examplesButton = await driver.findElement(
-			By.xpath("//div[@aria-label = 'Examples']")
-		);
+		const examplesButton = await driver.findElement(byTestId(testIds.navItem('examples')));
 
 		// Scroll into view to ensure the element is visible
 		await driver.executeScript('arguments[0].scrollIntoView(true);', examplesButton);
@@ -57,30 +53,25 @@ describe('ShieldhitConverter', () => {
 		await driver.wait(until.elementIsEnabled(examplesButton), 5_000);
 		await examplesButton.click();
 
-		// Wait until the "Examples" button is marked as active
-		await driver.wait(
-			until.elementLocated(
-				By.xpath("//div[@aria-label = 'Examples' and @aria-selected = 'true']")
-			),
+		// Wait until the "Examples" nav item is marked as the current page
+		await driver.wait(until.elementLocated(activeNavItem(testIds.navItem('examples'))), 10_000);
+
+		// Wait until the "Examples" panel is visible
+		const shieldhitSection = await waitForVisibleByTestId(
+			driver,
+			testIds.examplesSection('SHIELDHIT'),
 			10_000
 		);
 
-		// Find the "SHIELDHIT" section header
-		const shieldhitSectionHeader = await driver.findElement(
-			By.xpath("//h5[text()='SHIELDHIT']")
-		);
+		// Scroll into view of the section
+		await driver.executeScript('arguments[0].scrollIntoView(true);', shieldhitSection);
 
-		// Scroll into view of the header
-		await driver.executeScript('arguments[0].scrollIntoView(true);', shieldhitSectionHeader);
-
-		// Ensure the section header is visible
-		expect(await shieldhitSectionHeader.isDisplayed()).toBeTruthy();
+		// Ensure the section is visible
+		expect(await shieldhitSection.isDisplayed()).toBeTruthy();
 
 		// Find the first example in the "SHIELDHIT" section
 		const firstExample = await driver.findElement(
-			By.xpath(
-				"//h5[text()='SHIELDHIT']/following-sibling::div//div[contains(@class, 'MuiChip-root')][1]"
-			)
+			byTestId(testIds.examplesChip('SHIELDHIT', 0))
 		);
 
 		// Scroll into view of the first example
@@ -92,67 +83,67 @@ describe('ShieldhitConverter', () => {
 		// Click the first example
 		await firstExample.click();
 
-		// Check if the tab switched to "Editor"
-		const editorTab = await driver.wait(
-			until.elementLocated(
-				By.xpath("//div[@aria-label = 'Editor' and @aria-selected = 'true']")
-			),
-			10_000
-		);
-
-		expect(editorTab).toBeTruthy();
-
-		const loadFileTitleId = 'load-file-alert-dialog-title';
-		const loadFileContentId = 'load-file-alert-dialog-content';
-		const versionWarningId = 'load-file-dialog-version-warning';
+		// Wait until the app switched to the "Editor" nav item
+		await driver.wait(until.elementLocated(activeNavItem(testIds.navItem('editor'))), 10_000);
 
 		//wait for the "load file" dialog to appear
 		const loadFileDialog = await driver.wait(
-			until.elementLocated(
-				By.xpath(
-					`//div[(@role = 'dialog' or @role = 'alertdialog') and @aria-labelledby = '${loadFileTitleId}' and @aria-describedby = '${loadFileContentId}']`
-				)
-			),
+			until.elementLocated(byTestId(testIds.dialog('load-file'))),
 			10_000
 		);
 
 		await driver.sleep(1000); // wait for modal to fade in
 
-		expect(await loadFileDialog.findElement(By.id(loadFileTitleId)).getText()).toBe(
-			'Load File Alert'
+		expect(
+			await loadFileDialog.findElement(byTestId(testIds.dialogTitle('load-file'))).getText()
+		).toBe('Load File Alert');
+
+		expect(
+			await loadFileDialog.findElement(byTestId(testIds.dialogContent('load-file'))).getText()
+		).toBe('Loaded data will replace current project data. Are you sure you want to continue?');
+
+		// The dialog must be labelled/described by its title and content elements
+		expect(await loadFileDialog.getAttribute('aria-labelledby')).toBe(
+			await loadFileDialog
+				.findElement(byTestId(testIds.dialogTitle('load-file')))
+				.getAttribute('id')
 		);
 
-		expect(await loadFileDialog.findElement(By.id(loadFileContentId)).getText()).toBe(
-			'Loaded data will replace current project data. Are you sure you want to continue?'
+		expect(await loadFileDialog.getAttribute('aria-describedby')).toBe(
+			await loadFileDialog
+				.findElement(byTestId(testIds.dialogContent('load-file')))
+				.getAttribute('id')
 		);
 
 		//check if the version warning is not present
-		expect(await loadFileDialog.findElements(By.id(versionWarningId))).toHaveLength(0);
+		expect(
+			await loadFileDialog.findElements(
+				byTestId(testIds.dialogElement('load-file', 'version-warning'))
+			)
+		).toHaveLength(0);
 
 		//find the "clear and proceed" button and click it
 		const clearAndProceedButton = await loadFileDialog.findElement(
-			By.xpath("//button[contains(text(),'Clear and proceed')]")
+			byTestId(testIds.dialogAction('load-file', 'confirm'))
 		);
 		expect(await clearAndProceedButton.isEnabled()).toEqual(true);
 		await clearAndProceedButton.click();
 
 		//find the "Input Files" button on the left menu and click it to open the editor
-		const filesButton = await driver.findElement(
-			By.xpath("//div[@aria-label = 'Input files']")
-		);
+		const filesButton = await driver.findElement(byTestId(testIds.navItem('inputFiles')));
 		await filesButton.click();
-		expect(
-			await driver.wait(
-				until.elementLocated(
-					By.xpath("//div[@aria-label = 'Input files' and @aria-selected = 'true']")
-				),
-				10_000
-			)
-		).toBeTruthy();
+
+		// Wait until the "Input files" nav item is marked as the current page
+		await driver.wait(
+			until.elementLocated(activeNavItem(testIds.navItem('inputFiles'))),
+			10_000
+		);
 
 		//wait until the "generate from editor" button and click it (it takes some time for the button to change from "initializing")
-		//the ID is now defined in component and is used for element selection
-		const generateButton = await driver.findElement(By.id('generate-from-editor'));
+		const generateButton = await driver.wait(
+			until.elementLocated(byTestId(testIds.inputEditorGenerate)),
+			10_000
+		);
 
 		await driver.wait(until.elementIsEnabled(generateButton), 15_000);
 		await generateButton.click();
@@ -161,7 +152,7 @@ describe('ShieldhitConverter', () => {
 		await driver.wait(
 			until.elementTextMatches(
 				await driver.wait(
-					until.elementLocated(By.xpath("//*[@aria-label = 'geo.dat text field']")),
+					until.elementLocated(byTestId(testIds.inputFileEditor('geo.dat', 'panel'))),
 					15_000
 				),
 				/\S/
@@ -174,7 +165,9 @@ describe('ShieldhitConverter', () => {
 		// also check if expected text loaded from file is not empty
 		const regex = /[^a-zA-Z0-9.]/g;
 
-		const geoText = (await inputFileText(driver, 'geo.dat')).replace(regex, '');
+		const geoText = (
+			await inputFileText(driver, testIds.inputFileEditor('geo.dat', 'panel'))
+		).replace(regex, '');
 
 		const expectedGeoText = readFileSync(
 			'src/libs/converter/tests/shieldhit/resources/expected_shieldhit_output/geo.dat',
@@ -183,7 +176,9 @@ describe('ShieldhitConverter', () => {
 		expect(expectedGeoText).not.toBe('');
 		expect(geoText).toContain(expectedGeoText);
 
-		const matText = (await inputFileText(driver, 'mat.dat')).replace(regex, '');
+		const matText = (
+			await inputFileText(driver, testIds.inputFileEditor('mat.dat', 'panel'))
+		).replace(regex, '');
 
 		const expectedMatText = readFileSync(
 			'src/libs/converter/tests/shieldhit/resources/expected_shieldhit_output/mat.dat',
@@ -192,7 +187,9 @@ describe('ShieldhitConverter', () => {
 		expect(expectedMatText).not.toBe('');
 		expect(matText).toContain(expectedMatText);
 
-		const beamText = (await inputFileText(driver, 'beam.dat')).replace(regex, '');
+		const beamText = (
+			await inputFileText(driver, testIds.inputFileEditor('beam.dat', 'panel'))
+		).replace(regex, '');
 
 		const expectedBeamText = readFileSync(
 			'src/libs/converter/tests/shieldhit/resources/expected_shieldhit_output/beam.dat',
@@ -202,7 +199,9 @@ describe('ShieldhitConverter', () => {
 		expect(expectedBeamText).not.toBe('');
 		expect(beamText).toContain(expectedBeamText);
 
-		const detectText = (await inputFileText(driver, 'detect.dat')).replace(regex, '');
+		const detectText = (
+			await inputFileText(driver, testIds.inputFileEditor('detect.dat', 'panel'))
+		).replace(regex, '');
 
 		const expectedDetectText = readFileSync(
 			'src/libs/converter/tests/shieldhit/resources/expected_shieldhit_output/detect.dat',
