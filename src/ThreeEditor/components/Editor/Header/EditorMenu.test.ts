@@ -1,13 +1,13 @@
 import { Builder, By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
 
+import { byTestId } from '../../../../test/seleniumUtils';
+import { testIds } from '../../../../util/testIds';
+
 // NOTE: like the other selenium suites in this repository, this test requires the dev server to be
 // running on http://localhost:3000. It cannot run without a live application.
 describe('View menu - Export view as PNG', () => {
 	let driver: WebDriver;
-
-	const DIALOG_TITLE_ID = 'export-view-as-png-dialog-title';
-	const DIALOG_CONTENT_ID = 'export-view-as-png-dialog-content';
 
 	beforeAll(async () => {
 		driver = await new Builder()
@@ -37,8 +37,8 @@ describe('View menu - Export view as PNG', () => {
 		await driver.get('http://localhost:3000');
 
 		// Open the Editor screen
-		await driver.wait(until.elementLocated(By.xpath("//div[@aria-label = 'Editor']")), 10_000);
-		const editorButton = await driver.findElement(By.xpath("//div[@aria-label = 'Editor']"));
+		await driver.wait(until.elementLocated(byTestId(testIds.navItem('editor'))), 10_000);
+		const editorButton = await driver.findElement(byTestId(testIds.navItem('editor')));
 		await driver.wait(until.elementIsEnabled(editorButton), 10_000);
 		await editorButton.click();
 
@@ -57,11 +57,7 @@ describe('View menu - Export view as PNG', () => {
 		await exportOption.click();
 
 		const dialog = await driver.wait(
-			until.elementLocated(
-				By.xpath(
-					`//div[(@role = 'dialog' or @role = 'alertdialog') and @aria-labelledby = '${DIALOG_TITLE_ID}' and @aria-describedby = '${DIALOG_CONTENT_ID}']`
-				)
-			),
+			until.elementLocated(byTestId(testIds.dialog('export-image'))),
 			10_000
 		);
 		await driver.wait(until.elementIsVisible(dialog), 10_000);
@@ -74,7 +70,9 @@ describe('View menu - Export view as PNG', () => {
 
 		// The dialog is inserted into the DOM before its enter transition finishes, so wait for the
 		// title text to actually render instead of reading it immediately (avoids an empty getText()).
-		const titleElement = await dialog.findElement(By.id(DIALOG_TITLE_ID));
+		const titleElement = await dialog.findElement(
+			byTestId(testIds.dialogTitle('export-image'))
+		);
 
 		await driver.wait(until.elementTextIs(titleElement, 'Export view as PNG'), 10_000);
 		expect(await titleElement.getText()).toBe('Export view as PNG');

@@ -1,6 +1,9 @@
 import { Builder, By, until, WebDriver, WebElement } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
 
+import { byTestId } from '../../../test/seleniumUtils';
+import { testIds } from '../../../util/testIds';
+
 describe('Editor sidebar', () => {
 	let driver: WebDriver;
 
@@ -34,9 +37,12 @@ describe('Editor sidebar', () => {
 	}
 
 	async function addFromObjectMenu(label: string) {
-		await driver.findElement(By.id('menu-button-21')).click();
+		await driver.findElement(byTestId(testIds.menuButton('object'))).click();
 
-		const menu = await driver.wait(until.elementLocated(By.id('menu-content-21')), 5_000);
+		const menu = await driver.wait(
+			until.elementLocated(byTestId(testIds.menuPopup('object'))),
+			5_000
+		);
 		const paper = await menu.findElement(By.css('.MuiPaper-root'));
 		await driver.wait(
 			async () =>
@@ -77,13 +83,13 @@ describe('Editor sidebar', () => {
 		await driver.get('http://localhost:3000');
 
 		const editorButton = await driver.wait(
-			until.elementLocated(By.xpath("//div[@aria-label = 'Editor']")),
+			until.elementLocated(byTestId(testIds.navItem('editor'))),
 			5_000
 		);
 		await driver.wait(until.elementIsEnabled(editorButton), 5_000);
 		await editorButton.click();
 
-		await driver.wait(until.elementLocated(By.id('menu-button-21')), 10_000);
+		await driver.wait(until.elementLocated(byTestId(testIds.menuButton('object'))), 10_000);
 	}, 30_000);
 
 	afterAll(async () => {

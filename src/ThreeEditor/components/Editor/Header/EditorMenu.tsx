@@ -106,6 +106,7 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 			/>
 			<MenuPosition
 				label='Object'
+				name='object'
 				idx={21}
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}
@@ -122,6 +123,7 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 			/>
 			<MenuPosition
 				label='Edit'
+				name='edit'
 				idx={22}
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}

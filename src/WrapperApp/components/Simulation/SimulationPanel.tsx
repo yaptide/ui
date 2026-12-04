@@ -46,13 +46,13 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 				flexDirection: 'column'
 			}}>
 			<Modal
-				aria-labelledby='transition-modal-title'
-				aria-describedby='transition-modal-description'
 				open={showInputFilesEditor}
 				onClose={() => setShowInputFilesEditor(false)}
 				closeAfterTransition>
 				<Fade in={showInputFilesEditor}>
 					<Box
+						role='dialog'
+						aria-label='Input files editor'
 						sx={{
 							height: '90vh',
 							width: '80vw',
@@ -120,6 +120,7 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 							<Divider />
 							<InputFilesEditor
 								inputFiles={modalInputFiles}
+								testIdScope='modal'
 								onChange={(name, content) =>
 									setInputFiles(
 										old => ({ ...old, [name]: content }) as SimulationInputFiles

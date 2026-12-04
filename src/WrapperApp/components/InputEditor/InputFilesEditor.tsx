@@ -17,6 +17,7 @@ const InputFileCodeEditor = lazy(() =>
 interface InputFilesEditorProps {
 	inputFiles: InputFiles;
 	onChange: (name: string, content: string) => void;
+	testIdScope: string;
 	detection?: SimulatorDetection;
 	requiredFiles?: RequiredInputFiles;
 	selectedFiles?: string[];
@@ -29,6 +30,7 @@ interface InputFilesEditorProps {
 export function InputFilesEditor({
 	inputFiles,
 	onChange,
+	testIdScope,
 	detection,
 	requiredFiles,
 	selectedFiles,
@@ -39,109 +41,115 @@ export function InputFilesEditor({
 }: InputFilesEditorProps) {
 	return (
 		<Box>
-			{sortInputFileNames(Object.keys(inputFiles), detection, requiredFiles).map(name => {
-				const value = inputFiles[name];
-				const fileDetection = detection?.files[name];
-				const simulator = fileDetection?.simulator ?? null;
-				const shownIssues = fileDetection?.issues ?? [];
+			{sortInputFileNames(Object.keys(inputFiles), detection, requiredFiles).map(
+				(name, index) => {
+					const value = inputFiles[name];
+					const fileDetection = detection?.files[name];
+					const simulator = fileDetection?.simulator ?? null;
+					const shownIssues = fileDetection?.issues ?? [];
 
-				return (
-					<Box key={name}>
-						<Box
-							sx={{
-								display: 'flex',
-								alignItems: 'center',
-								flexWrap: 'wrap',
-								gap: 1,
-								marginBlockStart: '0.83em',
-								marginBlockEnd: shownIssues.length > 0 ? 0 : '0.83em'
-							}}>
-							<Typography
-								sx={{
-									fontWeight: 'bold',
-									fontSize: '1.5em'
-								}}>
-								{name}
-							</Typography>
-							{fileDetection && (
-								<Chip
-									size='small'
-									variant='outlined'
-									color={simulator ? 'primary' : 'default'}
-									label={simulator ? simulatorName(simulator) : 'Additional file'}
-								/>
-							)}
-							<Button
-								color='info'
-								disabled={value.trim() === ''}
-								onClick={() => saveInputFile(name, value)}>
-								Download
-							</Button>
-							<Button
-								color='warning'
-								disabled={value.trim() === ''}
-								onClick={() => onClear(name)}>
-								Clear
-							</Button>
-							{onRemove && (
-								<Button
-									color='error'
-									onClick={() => onRemove(name)}>
-									Delete
-								</Button>
-							)}
-							{selectedFiles && onToggleSelected && (
-								<FormControlLabel
-									sx={{ marginLeft: 'auto' }}
-									control={
-										<Checkbox
-											checked={selectedFiles.includes(name)}
-											onChange={() => onToggleSelected(name)}
-										/>
-									}
-									label='Include in run'
-								/>
-							)}
-						</Box>
-						{shownIssues.map(issue => (
+					return (
+						<Box key={name}>
 							<Box
-								key={issue.code}
 								sx={{
 									display: 'flex',
 									alignItems: 'center',
+									flexWrap: 'wrap',
 									gap: 1,
-									marginBlockEnd: '0.5em'
+									marginBlockStart: '0.83em',
+									marginBlockEnd: shownIssues.length > 0 ? 0 : '0.83em'
 								}}>
 								<Typography
-									variant='body2'
-									color='warning'>
-									{issue.message}
+									sx={{
+										fontWeight: 'bold',
+										fontSize: '1.5em'
+									}}>
+									{name}
 								</Typography>
-								{onRename && (
-									<Button
+								{fileDetection && (
+									<Chip
 										size='small'
-										onClick={() => onRename(name, issue.suggestedName)}>
-										Rename to {issue.suggestedName}
+										variant='outlined'
+										color={simulator ? 'primary' : 'default'}
+										label={
+											simulator ? simulatorName(simulator) : 'Additional file'
+										}
+									/>
+								)}
+								<Button
+									color='info'
+									disabled={value.trim() === ''}
+									onClick={() => saveInputFile(name, value)}>
+									Download
+								</Button>
+								<Button
+									color='warning'
+									disabled={value.trim() === ''}
+									onClick={() => onClear(name)}>
+									Clear
+								</Button>
+								{onRemove && (
+									<Button
+										color='error'
+										onClick={() => onRemove(name)}>
+										Delete
 									</Button>
 								)}
+								{selectedFiles && onToggleSelected && (
+									<FormControlLabel
+										sx={{ marginLeft: 'auto' }}
+										control={
+											<Checkbox
+												checked={selectedFiles.includes(name)}
+												onChange={() => onToggleSelected(name)}
+											/>
+										}
+										label='Include in run'
+									/>
+								)}
 							</Box>
-						))}
-						<Suspense
-							fallback={
-								<Skeleton
-									variant='rounded'
-									height={120}
+							{shownIssues.map(issue => (
+								<Box
+									key={issue.code}
+									sx={{
+										display: 'flex',
+										alignItems: 'center',
+										gap: 1,
+										marginBlockEnd: '0.5em'
+									}}>
+									<Typography
+										variant='body2'
+										color='warning'>
+										{issue.message}
+									</Typography>
+									{onRename && (
+										<Button
+											size='small'
+											onClick={() => onRename(name, issue.suggestedName)}>
+											Rename to {issue.suggestedName}
+										</Button>
+									)}
+								</Box>
+							))}
+							<Suspense
+								fallback={
+									<Skeleton
+										variant='rounded'
+										height={120}
+									/>
+								}>
+								<InputFileCodeEditor
+									name={name}
+									value={value}
+									index={index}
+									scope={testIdScope}
+									onChange={content => onChange(name, content)}
 								/>
-							}>
-							<InputFileCodeEditor
-								name={name}
-								value={value}
-								onChange={content => onChange(name, content)}
-							/>
-						</Suspense>
-					</Box>
-				);
-			})}
+							</Suspense>
+						</Box>
+					);
+				}
+			)}
 		</Box>
 	);
 }
