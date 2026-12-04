@@ -35,7 +35,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
 
 	useSignal(
 		editor,
-		['objectSelected', 'objectAdded', 'objectRemoved', 'objectChanged'],
+		['objectSelected', 'objectAdded', 'objectRemoved', 'objectChanged', 'simulatorChanged'],
 		handleObjectUpdate
 	);
 
