@@ -1,8 +1,8 @@
 import './SidebarTreeList.style.css';
 
-import { DropOptions, Tree } from '@minoru/react-dnd-treeview';
+import { DropOptions, Tree, TreeMethods } from '@minoru/react-dnd-treeview';
 import { Box } from '@mui/material';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Object3D } from 'three';
 import { generateUUID } from 'three/src/math/MathUtils.js';
 
@@ -45,8 +45,16 @@ export function SidebarTreeList(props: {
 
 	const treeId = useMemo(() => generateUUID(), []);
 	const [treeData, refreshTreeData] = useGenerateTreeData(treeId, sources);
+	const treeRef = useRef<TreeMethods>(null);
 
 	useEffect(() => {
+		// Geant4 figures are added into the World, so expand it to show a just added figure
+		// Added figures are selected, while ones loaded with a project aren't, so they don't expand their parents
+		const expandParentOfAdded = (object: Object3D) => {
+			if (editor.selected === object && object.parent)
+				treeRef.current?.open(object.parent.id);
+		};
+
 		refreshTreeData();
 
 		editor.signals.editorCleared.add(refreshTreeData);
@@ -54,6 +62,7 @@ export function SidebarTreeList(props: {
 		editor.signals.objectAdded.add(refreshTreeData);
 		editor.signals.objectRemoved.add(refreshTreeData);
 		editor.signals.objectSelected.add(handleSelected);
+		editor.signals.figureAdded.add(expandParentOfAdded);
 
 		return () => {
 			editor.signals.editorCleared.remove(refreshTreeData);
@@ -61,6 +70,7 @@ export function SidebarTreeList(props: {
 			editor.signals.objectAdded.remove(refreshTreeData);
 			editor.signals.objectRemoved.remove(refreshTreeData);
 			editor.signals.objectSelected.remove(handleSelected);
+			editor.signals.figureAdded.remove(expandParentOfAdded);
 		};
 	}, [editor, refreshTreeData]);
 
@@ -160,6 +170,7 @@ export function SidebarTreeList(props: {
 
 	return (
 		<Tree
+			ref={treeRef}
 			classes={{
 				root: 'editor-sidebar-tree',
 				dropTarget: 'editor-sidebar-drop-target'
