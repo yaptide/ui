@@ -35,6 +35,7 @@ import StyledAccordion from '../../../shared/components/StyledAccordion';
 import { StyledExclusiveToggleButtonGroup } from '../../../shared/components/StyledExclusiveToggleButtonGroup';
 import { StyledTab, StyledTabs } from '../../../shared/components/Tabs/StyledTabs';
 import { EditorJson } from '../../../ThreeEditor/js/EditorJson';
+import { describeScoringProblems } from '../../../ThreeEditor/Simulation/Scoring/scoringProblems';
 import { SimulationFetchSource, SimulatorNames, SimulatorType } from '../../../types/RequestTypes';
 import { SimulationInputFiles } from '../../../types/ResponseTypes';
 import { parsePositiveInteger } from '../../../util/parsePositiveInteger';
@@ -250,6 +251,12 @@ export function RunSimulationForm({
 			if (!selection) return detectionError ?? 'Checking files…';
 
 			if (selection.reason) return selection.reason;
+		}
+
+		if (simulationSourceType === 'editor' && editorJson) {
+			const scoringProblems = describeScoringProblems(editorJson);
+
+			if (scoringProblems) return scoringProblems;
 		}
 
 		if (isNaN(effectiveNTasks)) return 'Fill in the number of tasks';
@@ -697,7 +704,11 @@ export function RunSimulationForm({
 						<Typography
 							variant='caption'
 							color='textSecondary'
-							sx={{ textAlign: 'center', marginTop: theme.spacing(1) }}>
+							sx={{
+								textAlign: 'center',
+								marginTop: theme.spacing(1),
+								whiteSpace: 'pre-line'
+							}}>
 							{blockReason}
 						</Typography>
 					)}
