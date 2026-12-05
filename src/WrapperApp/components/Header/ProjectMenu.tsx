@@ -40,17 +40,20 @@ export function ProjectMenu({ editor }: EditorMenuProps) {
 			<MenuPosition
 				label='Project'
 				idx={10}
+				name='project'
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}
 				options={[
 					[
 						{
 							label: 'New',
+							name: 'project-new',
 							onClick: () =>
 								editor && openTheNewProjectDialog({ yaptideEditor: editor })
 						},
 						{
 							label: 'Open',
+							name: 'project-open',
 							onClick: () =>
 								openTheOpenFileDialog({
 									loadFromFiles,
@@ -62,6 +65,7 @@ export function ProjectMenu({ editor }: EditorMenuProps) {
 						},
 						{
 							label: 'Save as',
+							name: 'project-save-as',
 							onClick: () =>
 								editor &&
 								openTheSaveFileDialog({

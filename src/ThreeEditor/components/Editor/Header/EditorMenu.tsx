@@ -23,6 +23,7 @@ type EditorMenuProps = {
 
 export function EditorMenu({ editor }: EditorMenuProps) {
 	const { open: openClearHistory } = useDialog('clearHistory');
+	const { open: openExportImage } = useDialog('exportImage');
 	const [openIdx, setOpenIdx] = useState(-1);
 	const { yaptideEditor } = useStore();
 	const [selected, setSelectedObject] = useState<Object3D | null>(editor?.selected ?? null);
@@ -54,6 +55,7 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 		<>
 			<MenuPosition
 				label='View'
+				name='view'
 				idx={20} // arbitrary, larger than id for 'Project' menu
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}
@@ -61,12 +63,14 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 					[
 						{
 							label: 'Toggle Fullscreen',
+							name: 'toggle-fullscreen',
 							onClick: () => {
 								toggleFullscreen();
 							}
 						},
 						{
 							label: 'Reset Camera',
+							name: 'reset-camera',
 							onClick: () => {
 								editor?.resetCamera();
 							}
@@ -74,7 +78,16 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 					],
 					[
 						{
+							label: 'Export view as PNG…',
+							name: 'export-image',
+							onClick: () => editor && openExportImage({ yaptideEditor: editor }),
+							disabled: !editor
+						}
+					],
+					[
+						{
 							label: 'Simple View',
+							name: 'simple-view',
 							onClick: () => {
 								editor?.signals.layoutChanged.dispatch('singleView');
 							},
@@ -82,6 +95,7 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 						},
 						{
 							label: 'Split View',
+							name: 'split-view',
 							onClick: () => {
 								editor?.signals.layoutChanged.dispatch('fourViews');
 							},
@@ -92,22 +106,21 @@ export function EditorMenu({ editor }: EditorMenuProps) {
 			/>
 			<MenuPosition
 				label='Object'
+				name='object'
 				idx={21}
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}
-				options={[
-					...(editor
-						? Object.entries(getAddElementButtonProps(editor))
-								.filter(
-									([key, val]) =>
-										key !== 'Special Components' && key !== 'Filters'
-								)
-								.map(([key, val]) => val)
-						: [])
-				]}
+				options={
+					editor
+						? Object.values(getAddElementButtonProps(editor)).filter(
+								group => group.length > 0
+							)
+						: []
+				}
 			/>
 			<MenuPosition
 				label='Edit'
+				name='edit'
 				idx={22}
 				openIdx={openIdx}
 				setOpenIdx={setOpenIdx}

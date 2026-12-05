@@ -597,20 +597,10 @@
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e",
 						"name": "Protons",
 						"type": "Filter",
-						"rules": [
-							{
-								"uuid": "ce953950-0199-4f09-83e0-cb58679f86e5",
-								"keyword": "Z",
-								"operator": "==",
-								"value": 1
-							},
-							{
-								"uuid": "0b72aecb-bee1-463d-97f6-ba9d799fce1c",
-								"keyword": "A",
-								"operator": "==",
-								"value": 1
-							}
-						]
+						"particle": {
+							"id": 2,
+							"name": "Proton"
+						}
 					}
 				],
 				"metadata": {
@@ -28849,20 +28839,10 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"rules": [
-							{
-								"keyword": "Z",
-								"operator": "==",
-								"uuid": "ce953950-0199-4f09-83e0-cb58679f86e5",
-								"value": 1
-							},
-							{
-								"keyword": "A",
-								"operator": "==",
-								"uuid": "0b72aecb-bee1-463d-97f6-ba9d799fce1c",
-								"value": 1
-							}
-						],
+						"particle": {
+							"id": 2,
+							"name": "Proton"
+						},
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "Dose_protons"
@@ -29024,20 +29004,10 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"rules": [
-							{
-								"keyword": "Z",
-								"operator": "==",
-								"uuid": "ce953950-0199-4f09-83e0-cb58679f86e5",
-								"value": 1
-							},
-							{
-								"keyword": "A",
-								"operator": "==",
-								"uuid": "0b72aecb-bee1-463d-97f6-ba9d799fce1c",
-								"value": 1
-							}
-						],
+						"particle": {
+							"id": 2,
+							"name": "Proton"
+						},
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "TLET_Protons"
@@ -29588,20 +29558,10 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"rules": [
-							{
-								"keyword": "Z",
-								"operator": "==",
-								"uuid": "ce953950-0199-4f09-83e0-cb58679f86e5",
-								"value": 1
-							},
-							{
-								"keyword": "A",
-								"operator": "==",
-								"uuid": "0b72aecb-bee1-463d-97f6-ba9d799fce1c",
-								"value": 1
-							}
-						],
+						"particle": {
+							"id": 2,
+							"name": "Proton"
+						},
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "DLET_Protons"

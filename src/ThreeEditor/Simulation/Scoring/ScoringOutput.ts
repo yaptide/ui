@@ -66,10 +66,6 @@ export abstract class ScoringOutput
 			: null;
 	}
 
-	getTakenDetector(): string | null {
-		return this._detector ?? null;
-	}
-
 	get detector(): Detector | null {
 		if (!this._detector) return null;
 
