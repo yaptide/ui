@@ -4,6 +4,7 @@ import RemoveCircleIcon from '@mui/icons-material/RemoveCircle';
 import {
 	AccordionDetails,
 	AccordionSummary,
+	Alert,
 	Box,
 	Button,
 	Checkbox,
@@ -702,12 +703,11 @@ export function RunSimulationForm({
 						</Button>
 					</Box>
 					{blockReason && (
-						<Typography
-							variant='caption'
-							color='textSecondary'
-							sx={{ textAlign: 'center', marginTop: theme.spacing(1) }}>
+						<Alert
+							severity='warning'
+							sx={{ marginTop: theme.spacing(1) }}>
 							{blockReason}
-						</Typography>
+						</Alert>
 					)}
 					{demoMode && availabilityReason(runSimulator) && (
 						<Typography
