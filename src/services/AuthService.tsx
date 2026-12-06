@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useConfig } from '../config/ConfigService';
 import { setRedactedValues } from '../observability';
+import { createHttpTelemetry } from '../observability/httpInstrumentation';
 import { RequestAuthLogin, RequestAuthLogout, RequestAuthRefresh } from '../types/RequestTypes';
 import {
 	ResponseAuthLogin,
@@ -110,11 +111,17 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 		setReachInterval(isServerReachable ? 180000 : undefined);
 	}, [isServerReachable]);
 
+	const httpTelemetry = useMemo(
+		() => createHttpTelemetry(backendUrl, { retriesEveryStatus: true }),
+		[backendUrl]
+	);
+
 	const kyRef = useMemo(
 		() =>
 			ky.create({
 				credentials: 'include',
 				prefix: backendUrl,
+				fetch: httpTelemetry.fetch,
 				parseJson: (text: string, { response }) => {
 					if (text === '' && response.ok) return text;
 					const json = JSON.parse(text);
@@ -125,7 +132,10 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 					return text;
 				},
 				hooks: {
+					beforeError: httpTelemetry.hooks.beforeError,
 					afterResponse: [
+						// first, so it records the response before the hook below rejects it
+						...httpTelemetry.hooks.afterResponse,
 						async ({ request, options, response, retryCount }) => {
 							try {
 								if (response?.status in [401, 403]) setUser(null);
@@ -159,7 +169,7 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 					]
 				}
 			}),
-		[backendUrl, enqueueSnackbar]
+		[backendUrl, enqueueSnackbar, httpTelemetry]
 	);
 
 	const kyIntervalRef = useMemo(

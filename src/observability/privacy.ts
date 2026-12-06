@@ -74,16 +74,63 @@ export function scrubText(text: string): string {
 
 export const MAX_MESSAGE_LENGTH = 1000;
 
+const PYTHON_TRACEBACK = 'Traceback (most recent call last)';
+
+/**
+ * Pyodide errors carry the whole Python traceback in their message. The frames are indented;
+ * the first line after them names the exception and says what went wrong, e.g.
+ * `ValueError: Zone 2 has no material`. With chained exceptions the last traceback counts.
+ */
+function shortenPythonTraceback(text: string) {
+	const start = text.indexOf(PYTHON_TRACEBACK);
+
+	if (start < 0) return text;
+
+	const lines = text
+		.slice(text.lastIndexOf(PYTHON_TRACEBACK))
+		.split('\n')
+		.slice(1)
+		.filter(line => line.trim().length > 0);
+	const exception = lines.find(line => !/^\s/.test(line)) ?? lines.pop() ?? '';
+
+	return `${text.slice(0, start)}${exception.trim()}`;
+}
+
 /**
  * A scrubbed message short enough for a report. Error messages can carry whole stack traces
- * or echoed input, so they are cut to `MAX_MESSAGE_LENGTH` characters.
+ * or echoed input: a Python traceback is reduced to its exception line, and the result is cut to
+ * `MAX_MESSAGE_LENGTH` characters.
  */
 export function summarizeMessage(text: string): string {
-	const scrubbed = scrubText(text);
+	const scrubbed = scrubText(shortenPythonTraceback(text));
 
 	return scrubbed.length > MAX_MESSAGE_LENGTH
 		? `${scrubbed.slice(0, MAX_MESSAGE_LENGTH - 1)}…`
 		: scrubbed;
+}
+
+const MAX_STRIPPED_LENGTH = 300;
+// innermost quoted or bracketed parts, e.g. `'Box 1'`, `[<Filter name=...>]`, `{'x': 1}`
+const QUOTED_OR_BRACKETED = /'[^'\n]*'|"[^"\n]*"|\[[^[\]]*\]|\{[^{}]*\}|\([^()]*\)|<[^<>]*>/g;
+
+/**
+ * A message without the values it quotes: what is in quotes or brackets is replaced by `…`,
+ * so `No scoring filter with uuid 1 in [Filter(name='Protons')]` becomes
+ * `No scoring filter with uuid 1 in …`. Used for messages that can carry project data.
+ */
+export function stripProjectValues(text: string): string {
+	let result = summarizeMessage(text);
+	let previous: string | undefined;
+
+	// from the inside out, so nested brackets go too
+	while (previous !== result) {
+		previous = result;
+		result = result.replace(QUOTED_OR_BRACKETED, '…');
+	}
+
+	return result.length > MAX_STRIPPED_LENGTH
+		? `${result.slice(0, MAX_STRIPPED_LENGTH - 1)}…`
+		: result;
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {

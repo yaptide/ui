@@ -280,6 +280,19 @@ describe('describeError', () => {
 		expect(describeError({ code: 7 })).toBe('{"code":7}');
 		expect(describeError(undefined)).toBe('undefined');
 	});
+
+	it('keeps the last line of a Python traceback', () => {
+		const error = new Error(
+			'Traceback (most recent call last):\n  File "/lib/converter/api.py", line 10, in run_parser\n    raise ValueError("x")\nValueError: Zone 2 has no material\n'
+		);
+		error.name = 'PythonError';
+
+		expect(describeError(error)).toBe('PythonError: ValueError: Zone 2 has no material');
+	});
+
+	it('shortens very long descriptions', () => {
+		expect(describeError(new Error('x'.repeat(5000)))).toHaveLength(1000);
+	});
 });
 
 describe('global handlers', () => {
