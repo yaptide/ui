@@ -1,7 +1,7 @@
 import type { Breadcrumb } from '@sentry/browser';
 
 import type { TelemetryConfig } from './config';
-import { scrubUrl, scrubValue, summarizeMessage } from './privacy';
+import { scrubUrl, scrubValue, stripProjectValues, summarizeMessage } from './privacy';
 import type { TelemetrySink } from './sink';
 
 const PAGE_LOAD_WINDOW_MS = 5000;
@@ -23,6 +23,17 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 			if (typeof data[field] === 'string') data[field] = scrubUrl(data[field]);
 
 	return scrubValue({ ...breadcrumb, data });
+}
+
+/** A copy of the error whose message keeps its wording, but not the project's values. */
+export function withoutProjectValues(error: unknown): unknown {
+	if (!(error instanceof Error)) return stripProjectValues(String(error));
+
+	const copy = new Error(stripProjectValues(error.message));
+	copy.name = error.name;
+	copy.stack = error.stack?.replace(error.message, copy.message);
+
+	return copy;
 }
 
 /**
@@ -106,7 +117,7 @@ export async function createSentrySink(
 	});
 
 	return {
-		captureError: (error, { level, area, attributes, handled }) => {
+		captureError: (error, { level, area, attributes, handled, projectData }) => {
 			Sentry.withScope(scope => {
 				scope.setLevel(level);
 				scope.setTag('area', area);
@@ -114,7 +125,7 @@ export async function createSentrySink(
 
 				if (attributes) scope.setContext('details', scrubValue(attributes));
 
-				Sentry.captureException(error);
+				Sentry.captureException(projectData ? withoutProjectValues(error) : error);
 			});
 		},
 		addBreadcrumb: entry => {
