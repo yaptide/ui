@@ -2,7 +2,7 @@ import type { Breadcrumb, ErrorEvent, Event } from '@sentry/browser';
 import * as Sentry from '@sentry/browser';
 
 import { FILTERED, REDACTED, setRedactedValues } from './privacy';
-import { createSentrySink, scrubBreadcrumb } from './sentrySink';
+import { createSentrySink, scrubBreadcrumb, withoutProjectValues } from './sentrySink';
 
 // CRA resets mock implementations before every test, so they are set in beforeEach
 jest.mock('@sentry/browser', () => ({
@@ -215,5 +215,31 @@ describe('scrubBreadcrumb', () => {
 			to: '/',
 			url: 'https://api.example/jobs'
 		});
+	});
+});
+
+describe('withoutProjectValues', () => {
+	it('sends converter errors without the values of the project', async () => {
+		const sink = await createSentrySink(CONFIG, 'session-1');
+		const error = new Error("No scoring filter with uuid 1 in [Filter(name='Protons')]");
+		error.name = 'PythonError';
+
+		sink.captureError(error, {
+			level: 'error',
+			area: 'converter',
+			handled: true,
+			projectData: true
+		});
+
+		const sent = (Sentry.captureException as jest.Mock).mock.calls.at(-1)[0] as Error;
+		expect(sent.name).toBe('PythonError');
+		expect(sent.message).toBe('No scoring filter with uuid 1 in …');
+		expect(sent.stack).not.toContain('Protons');
+		// the original stays whole for the local buffer
+		expect(error.message).toContain('Protons');
+	});
+
+	it('handles values that are not errors', () => {
+		expect(withoutProjectValues("missing 'Box'")).toBe('missing …');
 	});
 });
