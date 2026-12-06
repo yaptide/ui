@@ -1,0 +1,93 @@
+import { Alert, AlertTitle, Box, Button, Stack, Typography } from '@mui/material';
+import { Component, ReactNode, useState } from 'react';
+
+import { buildDiagnosticsReport, reportToJson } from './report';
+import { describeError, getSessionId } from './telemetry';
+
+export function AppErrorFallback({ error }: { error: unknown }) {
+	const [copied, setCopied] = useState<boolean | undefined>();
+
+	const copyReport = async () => {
+		try {
+			await navigator.clipboard.writeText(reportToJson(buildDiagnosticsReport()));
+			setCopied(true);
+		} catch {
+			setCopied(false);
+		}
+	};
+
+	return (
+		<Box
+			component='main'
+			sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
+			<Alert
+				severity='error'
+				role='alert'
+				data-testid='app-error-fallback'
+				sx={{ maxWidth: 640 }}>
+				<AlertTitle>Something went wrong</AlertTitle>
+				<Typography
+					variant='body2'
+					sx={{ mb: 1 }}>
+					YAPTIDE stopped because of an unexpected error. With autosave on, the editor
+					keeps your project in this browser, so reloading the page usually brings it
+					back.
+				</Typography>
+				<Typography
+					variant='body2'
+					component='pre'
+					sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 12, mb: 1 }}>
+					{describeError(error)}
+				</Typography>
+				<Typography
+					variant='caption'
+					component='p'
+					sx={{ mb: 2 }}>
+					Session {getSessionId()}
+				</Typography>
+				<Stack
+					direction='row'
+					spacing={1}
+					sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+					<Button
+						variant='contained'
+						color='error'
+						onClick={() => window.location.reload()}>
+						Reload
+					</Button>
+					<Button
+						color='error'
+						onClick={copyReport}>
+						Copy diagnostics
+					</Button>
+					<Typography
+						variant='caption'
+						role='status'>
+						{copied === true && 'Copied to the clipboard.'}
+						{copied === false && 'Could not copy to the clipboard.'}
+					</Typography>
+				</Stack>
+			</Alert>
+		</Box>
+	);
+}
+
+type State = { error?: unknown; hasError: boolean };
+
+/**
+ * Shows `AppErrorFallback` instead of a blank page when rendering fails.
+ * The error itself is reported by the `onCaughtError` handler of the React root.
+ */
+export class AppErrorBoundary extends Component<{ children?: ReactNode }, State> {
+	state: State = { hasError: false };
+
+	static getDerivedStateFromError(error: unknown): State {
+		return { error, hasError: true };
+	}
+
+	render() {
+		if (this.state.hasError) return <AppErrorFallback error={this.state.error} />;
+
+		return this.props.children;
+	}
+}
