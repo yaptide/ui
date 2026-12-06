@@ -4,7 +4,7 @@ import { Object3D } from 'three';
 
 import { SimulationPropertiesType } from '../../../types/SimulationProperties';
 import { YaptideEditor } from '../../js/YaptideEditor';
-import { SimulationSceneContainer } from '../Base/SimulationContainer';
+import { isSimulationSceneContainer, SimulationSceneContainer } from '../Base/SimulationContainer';
 import { SimulationElementJSON } from '../Base/SimulationElement';
 import { SimulationElementManager } from '../Base/SimulationManager';
 import { SimulationMeshJSON } from '../Base/SimulationMesh';
@@ -106,13 +106,23 @@ export class FigureManager
 		const parent =
 			isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
 		parent.add(figure);
+
+		// A container signals the addition itself, the World is a figure and does not
+		if (!isSimulationSceneContainer(parent)) this.editor.signals.objectAdded.dispatch(figure);
+
 		this.editor.select(figure);
 		this.editor.signals.figureAdded.dispatch(figure);
 		this.editor.signals.sceneGraphChanged.dispatch(figure);
 	}
 
 	removeFigure(figure: BasicFigure<THREE.BufferGeometry>) {
-		figure.parent?.remove(figure);
+		const { parent } = figure;
+		parent?.remove(figure);
+
+		// A container signals the removal itself, the World is a figure and does not
+		if (parent && !isSimulationSceneContainer(parent))
+			this.editor.signals.objectRemoved.dispatch(figure);
+
 		this.editor.deselect();
 		this.signals.figureRemoved.dispatch(figure);
 		this.signals.sceneGraphChanged.dispatch(figure);

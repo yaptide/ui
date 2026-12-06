@@ -80,16 +80,12 @@ export function SidebarTreeList(props: {
 		[sources]
 	);
 
-	useSignal(editor, 'objectSelected', handleSelected);
+	// Handled after rendering, so that adding a first child also expands its parent
+	const [selected, setSelected] = useState<Object3D | null>(null);
+	useSignal(editor, 'objectSelected', setSelected);
+	useEffect(() => handleSelected(selected), [handleSelected, selected]);
 
 	useEffect(() => {
-		// Geant4 figures are added into the World, so expand it to show a just added figure
-		// Added figures are selected, while ones loaded with a project aren't, so they don't expand their parents
-		const expandParentOfAdded = (object: Object3D) => {
-			if (editor.selected === object && object.parent)
-				treeRef.current?.open(object.parent.id);
-		};
-
 		refreshTreeData();
 
 		editor.signals.editorCleared.add(refreshTreeData);
