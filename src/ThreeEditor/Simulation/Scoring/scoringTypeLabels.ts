@@ -16,9 +16,9 @@ export function getScoringTypeLabel(object: unknown): string | undefined {
 }
 
 function getFilterGroupLabel(filter: ScoringFilter): string | undefined {
-	if (isCustomFilter(filter)) return 'Custom filters';
+	if (isCustomFilter(filter)) return 'Custom Filters';
 
-	if (isParticleFilter(filter)) return 'Particle filters';
+	if (isParticleFilter(filter)) return 'Particle Filters';
 
 	return undefined;
 }

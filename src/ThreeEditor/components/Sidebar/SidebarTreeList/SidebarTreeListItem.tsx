@@ -12,6 +12,8 @@ import { Object3D } from 'three';
 import { SimulationPropertiesType } from '../../../../types/SimulationProperties';
 import { useSignal, useSmartWatchEditorState } from '../../../../util/hooks/signals';
 import { canChangeName, isRemovable } from '../../../../util/hooks/useKeyboardEditorControls';
+import { useNameEditing } from '../../../../util/hooks/useNameEditing';
+import { isDescendantOf } from '../../../../util/isDescendantOf';
 import { canBeDuplicated } from '../../../js/commands/DuplicateObjectCommand';
 import { SetValueCommand } from '../../../js/commands/SetValueCommand';
 import { YaptideEditor } from '../../../js/YaptideEditor';
@@ -98,6 +100,9 @@ export function SidebarTreeListItem(props: {
 	const popupState = usePopupState({ variant: 'popover', popupId: 'sidebarTreeItemMenu' });
 
 	const { state: watchedObject } = useSmartWatchEditorState(editor, object);
+	const nameEditing = useNameEditing(editor, watchedObject.object, watchedObject.name, () =>
+		setMode('view')
+	);
 
 	const actions = [
 		canBeDuplicated(object) && (
@@ -163,8 +168,10 @@ export function SidebarTreeListItem(props: {
 
 	if (hasChild) {
 		const IconComponent = isOpen ? RemoveIcon : AddIcon;
+		const hidesSelected = !isOpen && isDescendantOf(editor.selected, object);
 		collapseOrExpandIcon = (
 			<IconComponent
+				color={hidesSelected ? 'secondary' : undefined}
 				onClick={onToggle}
 				sx={{ cursor: 'pointer' }}
 			/>
@@ -224,24 +231,10 @@ export function SidebarTreeListItem(props: {
 							size='small'
 							variant='standard'
 							color='secondary'
-							value={watchedObject.name}
-							onChange={event =>
-								editor.execute(
-									new SetValueCommand(
-										editor,
-										watchedObject.object,
-										'name',
-										event.target.value
-									)
-								)
-							}
-							onKeyDown={ev => {
-								if (ev.key === 'Enter') {
-									ev.preventDefault();
-									setMode('view');
-								}
-							}}
-							onBlur={() => setMode('view')}
+							value={nameEditing.value}
+							onChange={event => nameEditing.onChange(event.target.value)}
+							onKeyDown={nameEditing.onKeyDown}
+							onBlur={nameEditing.onBlur}
 						/>
 						<span style={{ display: mode === 'view' ? '' : 'none' }}>{node.text}</span>
 					</Typography>
@@ -274,6 +267,13 @@ export function SidebarTreeListItem(props: {
 							}}
 							icon={<VisibilityOffIcon />}
 							checkedIcon={<VisibilityIcon />}
+							slotProps={{
+								input: {
+									'aria-label': watchedObject.name
+										? `Visibility: ${watchedObject.name}`
+										: 'Visibility'
+								}
+							}}
 						/>
 					)}
 				</Stack>

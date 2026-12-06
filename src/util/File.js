@@ -1,6 +1,6 @@
 const link = document.createElement('a');
 
-function save(blob, filename) {
+export function save(blob, filename) {
 	if (link.href) {
 		URL.revokeObjectURL(link.href);
 	}
@@ -12,4 +12,8 @@ function save(blob, filename) {
 
 export function saveString(text, filename) {
 	save(new Blob([text], { type: 'text/plain' }), filename);
+}
+
+export function saveBlob(blob, filename) {
+	save(blob, filename);
 }
