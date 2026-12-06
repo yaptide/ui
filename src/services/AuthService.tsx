@@ -5,6 +5,7 @@ import { useSnackbar } from 'notistack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useConfig } from '../config/ConfigService';
+import { setRedactedValues } from '../observability';
 import { RequestAuthLogin, RequestAuthLogout, RequestAuthRefresh } from '../types/RequestTypes';
 import {
 	ResponseAuthLogin,
@@ -91,6 +92,19 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 	const { open: openRejectKeycloakRefreshUserDialog } = useDialog('rejectKeycloakRefresh');
 
 	const isAuthorized = useMemo(() => user !== null || demoMode, [demoMode, user]);
+
+	// names of the logged-in user never reach telemetry
+	const tokenParsed = keycloak?.tokenParsed;
+	useEffect(() => {
+		setRedactedValues([
+			user?.username,
+			tokenParsed?.preferred_username,
+			tokenParsed?.name,
+			tokenParsed?.given_name,
+			tokenParsed?.family_name,
+			tokenParsed?.email
+		]);
+	}, [user, tokenParsed]);
 
 	useEffect(() => {
 		setReachInterval(isServerReachable ? 180000 : undefined);
