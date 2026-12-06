@@ -23,6 +23,7 @@ import {
 	ValidComponentTypes
 } from '../types/DialogServiceTypes';
 import { EntriesToObj } from '../types/TypeTransformUtil';
+import { DiagnosticsDialog } from '../WrapperApp/components/Diagnostics/DiagnosticsDialog';
 import { OverwriteInputFilesDialog } from '../WrapperApp/components/InputEditor/OverwriteInputFilesDialog';
 import { DatasetsFullInfoDialog } from '../WrapperApp/components/Simulation/Modal/DatasetsFullInfoModal';
 import { DatasetsPartialInfoDialog } from '../WrapperApp/components/Simulation/Modal/DatasetsPartialInfoModal';
@@ -49,7 +50,8 @@ export type DialogComponentTypeMap = EntriesToObj<
 		ValidComponentTypes<['datasetsFullDetailsInfo', typeof DatasetsFullInfoDialog]>,
 		ValidComponentTypes<['datasetsPartialDetailsInfo', typeof DatasetsPartialInfoDialog]>,
 		ValidComponentTypes<['overwriteInputFiles', typeof OverwriteInputFilesDialog]>,
-		ValidComponentTypes<['exportImage', typeof ExportImageDialog]>
+		ValidComponentTypes<['exportImage', typeof ExportImageDialog]>,
+		ValidComponentTypes<['diagnostics', typeof DiagnosticsDialog]>
 	]
 >;
 
@@ -129,7 +131,8 @@ const DialogProvider = ({ children }: GenericContextProviderProps) => {
 			datasetsFullDetailsInfo: DatasetsFullInfoDialog,
 			datasetsPartialDetailsInfo: DatasetsPartialInfoDialog,
 			overwriteInputFiles: OverwriteInputFilesDialog,
-			exportImage: ExportImageDialog
+			exportImage: ExportImageDialog,
+			diagnostics: DiagnosticsDialog
 		}),
 		[]
 	);
