@@ -206,6 +206,7 @@ export default function InputEditorPanel() {
 				/>
 				{detectionError && (
 					<Typography
+						data-testid={testIds.inputEditorDetectionError}
 						color='error'
 						variant='body2'
 						sx={{ textAlign: 'center', marginTop: theme.spacing(1) }}>

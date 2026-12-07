@@ -207,16 +207,20 @@ try {
 			document.querySelector('react-error-overlay')?.remove();
 		`);
 
-	// S7/P4: toasty notistack („Demo mode enabled.”) zasłaniają treść zrzutów. Ukrywamy je
-	// WYŁĄCZNIE w tej sesji przeglądarki (wstrzyknięty <style>), nie ruszając węzłów Reacta
-	// (ręczne usuwanie węzłów Reacta crashuje aplikację — patrz P3). Żyje tylko w tourze,
-	// a przeładowanie strony je kasuje — dlatego wołane po KAŻDYM `driver.get`.
-	const hideSnackbars = () =>
+	// S7/P4/P6: „szum" wizualny, który nie powinien trafiać na zrzuty dokumentacji — toasty
+	// notistack („Demo mode enabled.”) oraz czerwony komunikat detekcji konwertera
+	// („Couldn't check the input files…", pojawia się przy sieciowym flake'u pyodide/PyPI).
+	// Ukrywamy je WYŁĄCZNIE w tej sesji przeglądarki (wstrzyknięty <style>), nie ruszając
+	// węzłów Reacta (ręczne usuwanie węzłów Reacta crashuje aplikację — patrz P3). Styl żyje
+	// tylko w tourze, a przeładowanie strony go kasuje — dlatego wołane po KAŻDYM `driver.get`.
+	const hideNoise = () =>
 		driver.executeScript(`
-			if (!document.getElementById('tour-hide-snackbars')) {
+			if (!document.getElementById('tour-hide-noise')) {
 				const s = document.createElement('style');
-				s.id = 'tour-hide-snackbars';
-				s.textContent = '.notistack-SnackbarContainer{display:none !important}';
+				s.id = 'tour-hide-noise';
+				s.textContent =
+					'.notistack-SnackbarContainer{display:none !important}' +
+					'[data-testid="input-editor-detection-error"]{display:none !important}';
 				document.head.appendChild(s);
 			}
 		`);
@@ -371,7 +375,7 @@ try {
 	await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
 	await settle(2_000);
 	await dismissOverlay();
-	await hideSnackbars();
+	await hideNoise();
 
 	if (want('examples')) {
 		await clickNav('examples');
@@ -421,7 +425,7 @@ try {
 		await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
 		await settle(2_000);
 		await dismissOverlay();
-		await hideSnackbars();
+		await hideNoise();
 
 		if (needsData) await loadExample(singleExample.sim, singleExample.idx);
 

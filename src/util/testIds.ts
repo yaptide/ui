@@ -52,6 +52,7 @@ export const testIds = {
 	simulatorPopover: 'simulator-controls-popover',
 	simulatorOption: (simulator: string) => `simulator-option-${kebab(simulator)}`,
 	inputEditorGenerate: 'input-editor-generate',
+	inputEditorDetectionError: 'input-editor-detection-error',
 	inputFileEditor: (fileName: string, scope: string, index?: number) => {
 		const key = INPUT_FILE_DOMAIN_KEYS[fileName];
 
