@@ -68,6 +68,7 @@ export const testIds = {
 		return `input-file-editor-${kebab(scope)}-${key ?? `file-${index}`}`;
 	},
 	editorSidebarTab: (name: string) => `editor-sidebar-tab-${kebab(name)}`,
+	editorSidebarAccordion: (name: string) => `editor-sidebar-accordion-${kebab(name)}`,
 	resultsEstimatorTab: (index: number) => `results-estimator-tab-${index}`,
 	projectTitleButton: 'project-title-button'
 } as const;

@@ -194,15 +194,10 @@ try {
 	);
 	console.log(`[tour] steps: ${args.only ? args.only.join(', ') : 'all'}`);
 
-	// OD-6: stałe nazwy plików (bez numeru kroku) — idempotencja między uruchomieniami.
-	const shoot = async name => {
-		const b64 = await driver.takeScreenshot();
-
-		writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
-	};
-
 	// CRA/webpack-dev-server pokazuje pełnoekranową nakładkę ostrzeżeń (nie błędów),
 	// która przechwytuje kliknięcia i zasłania zrzuty — usuwamy ją przed interakcją.
+	// P5: to samo dotyczy `react-error-overlay` (nieprzechwycony błąd runtime, np. sieciowy
+	// flake pyodide/micropip w demo) — dlatego wołamy to też tuż przed KAŻDYM zrzutem.
 	const dismissOverlay = () =>
 		driver.executeScript(`
 			document.getElementById('webpack-dev-server-client-overlay')?.remove();
@@ -211,6 +206,43 @@ try {
 				.forEach(e => e.remove());
 			document.querySelector('react-error-overlay')?.remove();
 		`);
+
+	// S7/P4: toasty notistack („Demo mode enabled.”) zasłaniają treść zrzutów. Ukrywamy je
+	// WYŁĄCZNIE w tej sesji przeglądarki (wstrzyknięty <style>), nie ruszając węzłów Reacta
+	// (ręczne usuwanie węzłów Reacta crashuje aplikację — patrz P3). Żyje tylko w tourze,
+	// a przeładowanie strony je kasuje — dlatego wołane po KAŻDYM `driver.get`.
+	const hideSnackbars = () =>
+		driver.executeScript(`
+			if (!document.getElementById('tour-hide-snackbars')) {
+				const s = document.createElement('style');
+				s.id = 'tour-hide-snackbars';
+				s.textContent = '.notistack-SnackbarContainer{display:none !important}';
+				document.head.appendChild(s);
+			}
+		`);
+
+	// P3: nav itemy są w MUI Tooltip (placement='right'); po kliknięciu przycisk zostaje
+	// sfokusowany/zhoverowany i tooltip zasłania widok. Blur + odjazd kursora w neutralny
+	// narożnik zamykają tooltip „po dobroci" (NIE usuwamy węzłów [role="tooltip"] ręcznie —
+	// są zarządzane przez Reacta i ich ręczne usunięcie powoduje crash aplikacji).
+	const parkPointer = async () => {
+		await driver.executeScript(
+			'if (document.activeElement && document.activeElement.blur) document.activeElement.blur();'
+		);
+		await driver.actions().move({ x: 2, y: 2, origin: 'viewport' }).perform();
+		await settle(250);
+	};
+
+	// OD-6: stałe nazwy plików (bez numeru kroku) — idempotencja między uruchomieniami.
+	const shoot = async name => {
+		await parkPointer();
+		// P5: usuń ewentualną nakładkę błędu CRA tuż przed zrzutem (pojawia się asynchronicznie,
+		// np. przy sieciowym flake'u pyodide) — zrzut ma pokazywać aplikację, nie overlay.
+		await dismissOverlay();
+		const b64 = await driver.takeScreenshot();
+
+		writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
+	};
 
 	// Klik nawigacji: czeka na enabled (Results dopiero po danych, P-2), klika,
 	// czeka na aktywny nav item i dodatkowy settle (P-4).
@@ -243,6 +275,34 @@ try {
 		}, timeout);
 	};
 
+	// P1: w zakładkach Geometry/Scoring akordeony startują zwinięte, gdy nic nie jest
+	// zaznaczone. Rozwijamy wszystkie, klikając podsumowania z `aria-expanded="false"`
+	// (testid `editor-sidebar-accordion-*`), aż nie zostanie żadne zwinięte.
+	const expandAllAccordions = async () => {
+		for (let guard = 0; guard < 20; guard++) {
+			const candidates = await driver.findElements(
+				By.css('[data-testid^="editor-sidebar-accordion-"][aria-expanded="false"]')
+			);
+
+			let target;
+
+			for (const el of candidates) {
+				if (await el.isDisplayed()) {
+					target = el;
+
+					break;
+				}
+			}
+
+			if (!target) return;
+
+			await target.click();
+			await settle(350);
+		}
+
+		console.warn('[tour] expandAllAccordions: guard hit — some sections may stay collapsed');
+	};
+
 	// Dialog jest warunkowy (metadata.type === 'Editor'). Czekamy na jego zamontowanie;
 	// zawężona obsługa błędów: ignorujemy wyłącznie brak dialogu (TimeoutError), resztę propagujemy.
 	const confirmLoadFileDialog = async () => {
@@ -259,6 +319,9 @@ try {
 		}
 
 		await driver.wait(until.elementIsVisible(dialog), 5_000);
+		// P2: `elementIsVisible` zwraca true już w trakcie animacji Fade (opacity < 1),
+		// więc dajemy czas na pełne, nieprzezroczyste otwarcie modala przed zrzutem.
+		await settle(1_500);
 		await dismissOverlay();
 		await shoot('load-dialog');
 		await driver.findElement(byTestId('dialog-load-file-confirm')).click();
@@ -308,6 +371,7 @@ try {
 	await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
 	await settle(2_000);
 	await dismissOverlay();
+	await hideSnackbars();
 
 	if (want('examples')) {
 		await clickNav('examples');
@@ -329,6 +393,9 @@ try {
 				await dismissOverlay();
 				await driver.findElement(byTestId(`editor-sidebar-tab-${tab}`)).click();
 				await settle(400);
+
+				// P1: Settings to formularze (nie akordeony drzewa) — rozwijamy tylko geometry/scoring.
+				if (tab !== 'settings') await expandAllAccordions();
 				await shoot(`editor-${sim}-${tab}`);
 			}
 		}
@@ -354,6 +421,7 @@ try {
 		await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
 		await settle(2_000);
 		await dismissOverlay();
+		await hideSnackbars();
 
 		if (needsData) await loadExample(singleExample.sim, singleExample.idx);
 
