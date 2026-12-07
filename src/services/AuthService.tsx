@@ -114,7 +114,6 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 					afterResponse: [
 						async ({ request, options, response, retryCount }) => {
 							try {
-								if (response?.status in [401, 403]) setUser(null);
 								if (response?.status === 403)
 									enqueueSnackbar('Please log in again.', { variant: 'warning' });
 
@@ -362,7 +361,12 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 				.json<ResponseAuthRefresh>();
 
 			return setRefreshInterval(getRefreshDelay(accessExp));
-		} catch (_) {}
+		} catch (error) {
+			if (error instanceof Response && [401, 403].includes(error.status)) {
+				setRefreshInterval(undefined);
+				setUser(null);
+			}
+		}
 	}, [demoMode, isAuthorized, isServerReachable, kyIntervalRef, tokenVerification, user]);
 
 	const authKy = useMemo(() => kyRef, [kyRef]);
