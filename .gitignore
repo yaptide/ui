@@ -263,3 +263,6 @@ venv/
 dependency-cruiser/*.png
 dependency-cruiser/*.svg
 dependency-cruiser/*.html
+
+# Screenshot tour artifacts (may contain deployInfo: commit/branch/date)
+screenshots/

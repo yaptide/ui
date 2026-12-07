@@ -8,6 +8,7 @@ import { Object3D } from 'three';
 import { StyledTab, StyledTabs } from '../../../shared/components/Tabs/StyledTabs';
 import { SimulatorType } from '../../../types/RequestTypes';
 import { useSignal } from '../../../util/hooks/signals';
+import { testIds } from '../../../util/testIds';
 import { getAddElementButtonProps } from '../../../util/Ui/CommandButtonProps';
 import { Context } from '../../js/EditorContext';
 import { YaptideEditor } from '../../js/YaptideEditor';
@@ -80,16 +81,19 @@ export function EditorSidebar(props: EditorSidebarProps) {
 					icon={<TokenIcon />}
 					label='Geometry'
 					value={'geometry'}
+					data-testid={testIds.editorSidebarTab('geometry')}
 				/>
 				<StyledTab
 					icon={<SpeedIcon />}
 					label='Scoring'
 					value={'scoring'}
+					data-testid={testIds.editorSidebarTab('scoring')}
 				/>
 				<StyledTab
 					icon={<SettingsIcon />}
 					label='Settings'
 					value={'settings'}
+					data-testid={testIds.editorSidebarTab('settings')}
 				/>
 			</StyledTabs>
 			<div>
