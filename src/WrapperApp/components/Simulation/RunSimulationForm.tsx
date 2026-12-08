@@ -4,6 +4,7 @@ import RemoveCircleIcon from '@mui/icons-material/RemoveCircle';
 import {
 	AccordionDetails,
 	AccordionSummary,
+	Alert,
 	Box,
 	Button,
 	Checkbox,
@@ -38,6 +39,7 @@ import { EditorJson } from '../../../ThreeEditor/js/EditorJson';
 import { describeScoringProblems } from '../../../ThreeEditor/Simulation/Scoring/scoringProblems';
 import { SimulationFetchSource, SimulatorNames, SimulatorType } from '../../../types/RequestTypes';
 import { SimulationInputFiles } from '../../../types/ResponseTypes';
+import { findEmptyProjectReason } from '../../../util/findEmptyProjectReason';
 import { parsePositiveInteger } from '../../../util/parsePositiveInteger';
 import {
 	checkSelection,
@@ -257,6 +259,9 @@ export function RunSimulationForm({
 			const scoringProblems = describeScoringProblems(editorJson);
 
 			if (scoringProblems) return scoringProblems;
+			const emptyProjectReason = findEmptyProjectReason(editorJson, runSimulator);
+
+			if (emptyProjectReason) return emptyProjectReason;
 		}
 
 		if (isNaN(effectiveNTasks)) return 'Fill in the number of tasks';
@@ -701,16 +706,11 @@ export function RunSimulationForm({
 						</Button>
 					</Box>
 					{blockReason && (
-						<Typography
-							variant='caption'
-							color='textSecondary'
-							sx={{
-								textAlign: 'center',
-								marginTop: theme.spacing(1),
-								whiteSpace: 'pre-line'
-							}}>
+						<Alert
+							severity='warning'
+							sx={{ marginTop: theme.spacing(1), whiteSpace: 'pre-line' }}>
 							{blockReason}
-						</Typography>
+						</Alert>
 					)}
 					{demoMode && availabilityReason(runSimulator) && (
 						<Typography
