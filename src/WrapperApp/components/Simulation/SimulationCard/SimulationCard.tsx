@@ -21,6 +21,7 @@ export type SimulationCardProps = {
 	handleCancel?: (jobId: string) => void;
 	handleRefresh?: (jobId: string) => void;
 	showInputFiles?: (inputFiles?: SimulationInputFiles, title?: string) => void;
+	goToEditor?: () => void;
 } & CardProps;
 
 export default function SimulationCard({
@@ -30,6 +31,7 @@ export default function SimulationCard({
 	handleCancel,
 	handleRefresh,
 	showInputFiles,
+	goToEditor,
 	...other
 }: SimulationCardProps) {
 	const theme = useTheme();
@@ -46,6 +48,7 @@ export default function SimulationCard({
 		loadResults,
 		setDisableLoadJson,
 		showInputFiles,
+		goToEditor,
 		simulationStatus,
 		yaptideEditor
 	});

@@ -107,7 +107,7 @@ function WrapperApp() {
 		) {
 			setDisplayedSimulationData(resultsSimulationData?.data);
 
-			if (resultsSimulationData?.source !== 'onLoad') {
+			if (resultsSimulationData && resultsSimulationData.source !== 'onLoad') {
 				// when loading new project, we don't want to jump to results
 				setTabsValue('results');
 			}
@@ -284,6 +284,7 @@ function WrapperApp() {
 					}}
 					forTabs={['simulations']}>
 					<SimulationPanel
+						goToEditor={() => setTabsValue('editor')}
 						source={simulationPanelPresentedSimulationsSource}
 						setSource={setSimulationPanelPresentedSimulationsSource}
 					/>

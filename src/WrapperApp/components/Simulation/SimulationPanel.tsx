@@ -13,20 +13,28 @@ import { InputFiles } from '../InputEditor/simulatorDetection';
 import { Geant4LocalWorkerSimulationsGrid } from './SimulationsGrid/Geant4LocalWorkerSimulationsGrid';
 import { useIsBackendAlive } from './SimulationsGrid/hooks/useBackendAliveEffect';
 import { RemoteWorkerSimulationsGrid } from './SimulationsGrid/RemoteWorkerSimulationsGrid';
+import { SimulationViewMode, SimulationViewSwitcher } from './SimulationViewSwitcher';
 
 interface SimulationPanelProps {
 	goToResults?: () => void;
+	goToEditor?: () => void;
 	source: SimulationFetchSource;
 	setSource: (source: SimulationFetchSource) => void;
 }
 
-export default function SimulationPanel({ goToResults, source, setSource }: SimulationPanelProps) {
+export default function SimulationPanel({
+	goToResults,
+	goToEditor,
+	source,
+	setSource
+}: SimulationPanelProps) {
 	const theme = useTheme();
 	const { yaptideEditor } = useStore();
 	const auth = useAuth();
 	const [showInputFilesEditor, setShowInputFilesEditor] = useState(false);
 	const [inputFiles, setInputFiles] = useState<SimulationInputFiles>();
 	const [inputFilesTitle, setInputFilesTitle] = useState<string>();
+	const [viewMode, setViewMode] = useState<SimulationViewMode>('grid');
 	const isBackendAlive = useIsBackendAlive();
 	const { addFiles } = useInputFiles();
 	const modalInputFiles = (inputFiles ?? {}) as InputFiles;
@@ -131,39 +139,59 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 				</Fade>
 			</Modal>
 
-			{isBackendAlive && auth.isAuthorized && (
-				<StyledTabs
-					value={source}
-					onChange={(_, v) => setSource(v)}
-					sx={{ m: 1 }}>
-					<StyledTab
-						label='Simulations from server'
-						value='remote'
-						key='remote'
-					/>
-					<StyledTab
-						label='Local simulations'
-						value='local'
-						key='local'
-					/>
-				</StyledTabs>
-			)}
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'space-between',
+					flexWrap: 'wrap',
+					gap: 1,
+					px: 2,
+					pt: 1
+				}}>
+				<Box>
+					{isBackendAlive && auth.isAuthorized && (
+						<StyledTabs
+							value={source}
+							onChange={(_, v) => setSource(v)}>
+							<StyledTab
+								label='Simulations from server'
+								value='remote'
+								key='remote'
+							/>
+							<StyledTab
+								label='Local simulations'
+								value='local'
+								key='local'
+							/>
+						</StyledTabs>
+					)}
+				</Box>
+				<SimulationViewSwitcher
+					viewMode={viewMode}
+					onChange={setViewMode}
+				/>
+			</Box>
 
 			{source === 'remote' ? (
 				<RemoteWorkerSimulationsGrid
 					goToResults={goToResults}
+					goToEditor={goToEditor}
 					setShowInputFilesEditor={setShowInputFilesEditor}
 					setInputFiles={showSimulationInputFiles}
 					simulator={
 						yaptideEditor?.contextManager.currentSimulator || SimulatorType.COMMON
 					}
+					viewMode={viewMode}
 				/>
 			) : (
 				<Geant4LocalWorkerSimulationsGrid
 					goToResults={goToResults}
+					goToEditor={goToEditor}
 					setInputFiles={showSimulationInputFiles}
 					setShowInputFilesEditor={setShowInputFilesEditor}
 					simulator={SimulatorType.GEANT4}
+					viewMode={viewMode}
 				/>
 			)}
 		</Box>

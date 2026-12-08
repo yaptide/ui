@@ -14,13 +14,13 @@ interface SimulationCardContentProps {
 	highlightColor: string;
 }
 
-function simulationProgress(totals: TaskTotals | undefined): number {
+export function simulationProgress(totals: TaskTotals | undefined): number {
 	if (!totals || totals.requestedPrimaries <= 0) return 0;
 
 	return Math.min(100, (totals.simulatedPrimaries / totals.requestedPrimaries) * 100);
 }
 
-function needsProgressBar(state: StatusState | undefined) {
+export function needsProgressBar(state: StatusState | undefined) {
 	return (
 		state === StatusState.RUNNING ||
 		state === StatusState.MERGING_QUEUED ||

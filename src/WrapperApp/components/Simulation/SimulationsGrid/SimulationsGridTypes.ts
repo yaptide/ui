@@ -17,6 +17,7 @@ import {
 } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
 import { PageNavigationProps, PageParamProps } from '../SimulationPanelBar';
+import { SimulationViewMode } from '../SimulationViewSwitcher';
 
 export interface SimulationConfig {
 	shouldConnect: boolean;
@@ -29,9 +30,11 @@ export interface SimulationConfig {
 
 export interface SimulationsGridProps {
 	goToResults?: () => void;
+	goToEditor?: () => void;
 	setInputFiles: (inputFiles: SimulationInputFiles | undefined, title?: string) => void;
 	setShowInputFilesEditor: (show: boolean) => void;
 	simulator: SimulatorType;
+	viewMode?: SimulationViewMode;
 }
 
 export interface SimulationHandlers {
