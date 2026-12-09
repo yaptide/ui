@@ -10,7 +10,6 @@ import {
 import { SerializableState } from '../../../js/EditorJson';
 import { YaptideEditor } from '../../../js/YaptideEditor';
 import { SimulationElement } from '../../Base/SimulationElement';
-import { WORLD_ZONE_DEFAULT_MATERIAL_ICRU } from '../../Materials/materials';
 import SimulationMaterial from '../../Materials/SimulationMaterial';
 import { WorldZoneHelper } from './WorldZoneHelper';
 
@@ -68,31 +67,17 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 		return this._helper.getMeshByType(this.geometryType);
 	}
 
-	helperProxy!: WorldZoneHelper;
-
-	private _handleHelperUpdate: ProxyHandler<WorldZoneHelper> = {
-		apply: (target: WorldZoneHelper, thisArg: keyof WorldZoneHelper, args: any[]) => {
-			const result = Reflect.apply(target[thisArg] as Function, target, args);
-
-			switch (thisArg) {
-				case 'reset':
-				case 'updateHelper':
-				case 'calculateFromObject':
-					this.updatePosition();
-					this.signals.objectChanged.dispatch(this);
-			}
-
-			return result;
-		}
-	};
+	// the object drawn for the current shape
+	private get helperOutline(): Object3D {
+		return this._helper.allHelpers[this.geometryType];
+	}
 
 	public set helper(value: WorldZoneHelper) {
 		this._helper = value;
-		this.helperProxy = new Proxy(this._helper, this._handleHelperUpdate);
 	}
 
 	public get helper(): WorldZoneHelper {
-		return this.helperProxy;
+		return this._helper;
 	}
 
 	private signals: {
@@ -102,7 +87,16 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 		autocalculateChanged: Signal<boolean>;
 	};
 
-	readonly debouncedCalculate = debounce(200, () => this.calculate(), { atBegin: false });
+	readonly debouncedCalculate = debounce(
+		200,
+		() => {
+			if (this.autoCalculate) this.calculate();
+		},
+		{ atBegin: false }
+	);
+
+	// ignore signals caused by calculate()'s own changes
+	private isCalculating = false;
 
 	constructor(editor: YaptideEditor) {
 		super(editor, 'World Zone', 'WorldZone');
@@ -132,11 +126,23 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 
 		editor.sceneHelpers.add(this.helper);
 
+		// ignore only the outline's own objectChanged signal, not other changes sent meanwhile
+		let dispatchedOutline: Object3D | undefined;
 		const handleSignal = (object: Object3D) => {
-			if (this.autoCalculate && !isWorldZone(object)) this.debouncedCalculate();
-			else if (object === this) {
-				this._helper.getMeshByType(this.geometryType).visible = object.visible;
-				this.signals.objectChanged.dispatch(this._helper.getMeshByType(this.geometryType));
+			if (object !== undefined && object === dispatchedOutline) return;
+
+			if (this.autoCalculate && !isWorldZone(object)) {
+				if (!this.isCalculating) this.debouncedCalculate();
+			} else if (object === this) {
+				const outline = this.helperOutline;
+				outline.visible = object.visible;
+				dispatchedOutline = outline;
+
+				try {
+					this.signals.objectChanged.dispatch(outline);
+				} finally {
+					dispatchedOutline = undefined;
+				}
 			}
 		};
 		this.signals.objectChanged.add(handleSignal);
@@ -179,6 +185,7 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 		this._autoCalculate = value;
 
 		if (this._autoCalculate) this.calculate();
+		else this.debouncedCalculate.cancel({ upcomingOnly: true });
 		this.signals.autocalculateChanged.dispatch(value);
 	}
 
@@ -208,7 +215,14 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 
 		const object = this.editor.zoneManager.zoneContainer;
 		this.helper.calculateFromObject(object);
-		this.editor.signals.objectChanged.dispatch(this, 'size');
+		this.updatePosition();
+		this.isCalculating = true;
+
+		try {
+			this.editor.signals.objectChanged.dispatch(this, 'size');
+		} finally {
+			this.isCalculating = false;
+		}
 	}
 
 	updatePosition(): void {
@@ -216,7 +230,8 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 	}
 
 	reset(): void {
-		this.debouncedCalculate.cancel();
+		this.debouncedCalculate.cancel({ upcomingOnly: true });
+		this._autoCalculate = false;
 
 		this._material.color.set(_defaultColor);
 		this.name = 'World Zone';
@@ -224,6 +239,7 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 		this._simulationMaterial.increment();
 		this.geometryType = 'BoxGeometry';
 		this.helper.reset();
+		this.updatePosition();
 	}
 
 	addHelpersToSceneHelpers(): void {
@@ -276,7 +292,7 @@ export class WorldZone extends SimulationElement implements SerializableState<Wo
 			this.editor.materialManager.defaultMaterial;
 
 		this.visible = visible;
-		this._helper.getMeshByType(this.geometryType).visible = visible;
+		this.helperOutline.visible = visible;
 
 		return this;
 	}
