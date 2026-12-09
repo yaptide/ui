@@ -196,4 +196,111 @@ describe('WorldZone', () => {
 
 		expect(calculateSpy).not.toHaveBeenCalled();
 	});
+
+	test('automatic calculation does not loop when objectChanged triggers sceneGraphChanged', () => {
+		// ClippedViewCSG (mocked away here with ViewManager) answers every objectChanged
+		// with sceneGraphChanged, which used to schedule the next calculation
+		const answerWithSceneGraphChanged = () => editor.signals.sceneGraphChanged.dispatch();
+		editor.signals.objectChanged.add(answerWithSceneGraphChanged);
+		worldZone.autoCalculate = true;
+		const calculateSpy = jest.spyOn(worldZone, 'calculate');
+
+		jest.advanceTimersByTime(10 * DEBOUNCE_MS);
+		expect(calculateSpy).not.toHaveBeenCalled();
+
+		moveAllFigures();
+		jest.advanceTimersByTime(10 * DEBOUNCE_MS);
+		expect(calculateSpy).toHaveBeenCalledTimes(1);
+		expectVectorClose(worldZone.position, new Vector3(0, 0, -20).add(OFFSET));
+	});
+
+	test('opening a project without automatic calculation keeps its saved world zone', async () => {
+		// ClippedViewCSG (mocked away here with ViewManager) sends sceneGraphChanged when
+		// figures and zones are added, which happens while the new project is being loaded
+		const answerWithSceneGraphChanged = () => editor.signals.sceneGraphChanged.dispatch();
+		editor.signals.figureAdded.add(answerWithSceneGraphChanged);
+		editor.signals.zoneAdded.add(answerWithSceneGraphChanged);
+		worldZone.autoCalculate = true;
+		jest.advanceTimersByTime(DEBOUNCE_MS);
+
+		const example = JSON.parse(
+			readFileSync(join(process.cwd(), 'public', 'examples', 'ex3.json'), 'utf8')
+		) as { input: { inputJson: EditorJson } };
+		const projectB = example.input.inputJson;
+		const savedPosition: [number, number, number] = [5, 6, 7];
+		projectB.zoneManager.worldZone.autoCalculate = false;
+		projectB.zoneManager.worldZone.geometryData.geometryType = 'BoxGeometry';
+		projectB.zoneManager.worldZone.geometryData.parameters = {
+			width: 40,
+			height: 50,
+			depth: 60
+		};
+		projectB.zoneManager.worldZone.geometryData.position = savedPosition;
+		// same order as opening a project in the app (StoreService.setYaptideEditorFromJSON)
+		editor.clear();
+		await editor.fromSerialized(projectB);
+
+		jest.advanceTimersByTime(10 * DEBOUNCE_MS);
+
+		expect(worldZone.autoCalculate).toBe(false);
+		expectVectorClose(worldZone.position, savedPosition);
+		expectVectorClose(worldZone.size, [40, 50, 60]);
+	});
+
+	test('turning automatic calculation off cancels a scheduled calculation', () => {
+		worldZone.autoCalculate = true;
+		const calculateSpy = jest.spyOn(worldZone, 'calculate');
+
+		moveAllFigures();
+		worldZone.autoCalculate = false;
+		jest.advanceTimersByTime(10 * DEBOUNCE_MS);
+
+		expect(calculateSpy).not.toHaveBeenCalled();
+		expectVectorClose(worldZone.position, [0, 0, -20]);
+	});
+
+	test('reset turns automatic calculation off', () => {
+		worldZone.autoCalculate = true;
+
+		worldZone.reset();
+
+		expect(worldZone.autoCalculate).toBe(false);
+	});
+
+	test('a figure change sent while the helper is being updated schedules a calculation', () => {
+		worldZone.autoCalculate = true;
+		const scheduleSpy = jest.spyOn(worldZone, 'debouncedCalculate');
+		const [figure] = editor.figureManager.figures;
+		const changeFigureOnHelperUpdate = (object: unknown) => {
+			if (object !== worldZone.helper.allHelpers.BoxGeometry) return;
+
+			editor.signals.objectChanged.remove(changeFigureOnHelperUpdate);
+			editor.signals.objectChanged.dispatch(figure);
+		};
+		editor.signals.objectChanged.add(changeFigureOnHelperUpdate);
+
+		// a change of the world zone is passed on to its outline
+		editor.signals.objectChanged.dispatch(worldZone);
+
+		expect(scheduleSpy).toHaveBeenCalled();
+	});
+
+	test('hiding a box world zone hides its outline', () => {
+		const outline = worldZone.helper.allHelpers.BoxGeometry;
+		expect(outline.visible).toBe(true);
+
+		worldZone.visible = false;
+		editor.signals.objectChanged.dispatch(worldZone, 'visible');
+
+		expect(outline.visible).toBe(false);
+	});
+
+	test('a box world zone saved as hidden is loaded with a hidden outline', () => {
+		const json = worldZone.toSerialized();
+		json.visible = false;
+
+		worldZone.fromSerialized(json);
+
+		expect(worldZone.helper.allHelpers.BoxGeometry.visible).toBe(false);
+	});
 });
