@@ -8,9 +8,26 @@ const traceback = [
 	''
 ].join('\n');
 
+const python315Traceback = [
+	'Traceback (most recent call last):',
+	'  File "/lib/python3.15/site-packages/converter/api.py", line 42, in run_parser',
+	'    parser.parse_configs(json_data)',
+	'    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^',
+	'  File "/lib/python3.15/site-packages/converter/shieldhit/parser.py", line 297, in _get_detector_by_uuid',
+	'    raise ValueError(f"No detector with uuid {detect_uuid}")',
+	'ValueError: No detector with uuid 6E0F0550-4464-4FAF-8213-945EEEDB3D06',
+	''
+].join('\n');
+
 describe('converterErrorMessage', () => {
 	test('returns the message of the last Python exception', () => {
 		expect(converterErrorMessage(new Error(traceback))).toBe(
+			'No detector with uuid 6E0F0550-4464-4FAF-8213-945EEEDB3D06'
+		);
+	});
+
+	test('reads the traceback format of Python 3.15', () => {
+		expect(converterErrorMessage(new Error(python315Traceback))).toBe(
 			'No detector with uuid 6E0F0550-4464-4FAF-8213-945EEEDB3D06'
 		);
 	});
