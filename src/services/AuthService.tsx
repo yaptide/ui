@@ -2,7 +2,7 @@ import { Backdrop, CircularProgress, Theme, Typography } from '@mui/material';
 import { KeycloakTokenParsed } from 'keycloak-js';
 import ky, { HTTPError, KyInstance } from 'ky';
 import { useSnackbar } from 'notistack';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useConfig } from '../config/ConfigService';
 import { RequestAuthLogin, RequestAuthLogout, RequestAuthRefresh } from '../types/RequestTypes';
@@ -80,6 +80,7 @@ const ignored_messages = ['No token provided', 'Job with provided ID does not ex
 const Auth = ({ children }: GenericContextProviderProps) => {
 	const { backendUrl, demoMode } = useConfig();
 	const [user, setUser] = useState<AuthUser | null>(load(StorageKey.USER, isAuthUser));
+	const userRef = useRef(user);
 	const [reachInterval, setReachInterval] = useState<number>();
 	const [refreshInterval, setRefreshInterval] = useState<number | undefined>(180000); // 3 minutes in ms default interval for refresh token
 	const { keycloak, initialized } = useKeycloakAuth();
@@ -120,9 +121,10 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 								if (response?.status > 300) {
 									const message = await response
 										.json()
-										.then(parseYaptideResponseMessage);
+										.then(parseYaptideResponseMessage)
+										.catch(() => undefined);
 
-									if (!ignored_messages.includes(message))
+									if (message && !ignored_messages.includes(message))
 										enqueueSnackbar(message, {
 											variant: 'error'
 										});
@@ -348,6 +350,8 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 	const refresh = useCallback(async () => {
 		if (user?.source === 'keycloak' && isAuthorized) return tokenVerification();
 
+		if (user === null) return;
+
 		if (demoMode || !isServerReachable) {
 			setRefreshInterval(undefined);
 			setUser(null);
@@ -362,7 +366,10 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 
 			return setRefreshInterval(getRefreshDelay(accessExp));
 		} catch (error) {
-			if (error instanceof Response && [401, 403].includes(error.status)) {
+			const sessionRejected = error instanceof Response && [401, 403].includes(error.status);
+			const sessionStillActive = userRef.current === user;
+
+			if (sessionRejected && sessionStillActive) {
 				setRefreshInterval(undefined);
 				setUser(null);
 			}
@@ -372,6 +379,7 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 	const authKy = useMemo(() => kyRef, [kyRef]);
 
 	useEffect(() => {
+		userRef.current = user;
 		save(StorageKey.USER, user);
 	}, [user]);
 
