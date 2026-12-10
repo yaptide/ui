@@ -36,6 +36,7 @@ import StyledAccordion from '../../../shared/components/StyledAccordion';
 import { StyledExclusiveToggleButtonGroup } from '../../../shared/components/StyledExclusiveToggleButtonGroup';
 import { StyledTab, StyledTabs } from '../../../shared/components/Tabs/StyledTabs';
 import { EditorJson } from '../../../ThreeEditor/js/EditorJson';
+import { describeScoringProblems } from '../../../ThreeEditor/Simulation/Scoring/scoringProblems';
 import { SimulationFetchSource, SimulatorNames, SimulatorType } from '../../../types/RequestTypes';
 import { SimulationInputFiles } from '../../../types/ResponseTypes';
 import { findEmptyProjectReason } from '../../../util/findEmptyProjectReason';
@@ -255,6 +256,9 @@ export function RunSimulationForm({
 		}
 
 		if (simulationSourceType === 'editor' && editorJson) {
+			const scoringProblems = describeScoringProblems(editorJson);
+
+			if (scoringProblems) return scoringProblems;
 			const emptyProjectReason = findEmptyProjectReason(editorJson, runSimulator);
 
 			if (emptyProjectReason) return emptyProjectReason;
@@ -704,7 +708,7 @@ export function RunSimulationForm({
 					{blockReason && (
 						<Alert
 							severity='warning'
-							sx={{ marginTop: theme.spacing(1) }}>
+							sx={{ marginTop: theme.spacing(1), whiteSpace: 'pre-line' }}>
 							{blockReason}
 						</Alert>
 					)}
