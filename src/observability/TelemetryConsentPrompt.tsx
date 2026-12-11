@@ -2,11 +2,11 @@ import { Button, Stack } from '@mui/material';
 import { SnackbarKey, useSnackbar } from 'notistack';
 import { ReactNode, useEffect } from 'react';
 
-import { setConsent } from './consent';
+import { setConsent, subscribeConsent } from './consent';
 import { getRemoteReportingStatus } from './telemetry';
 
 export const CONSENT_PROMPT_MESSAGE =
-	'Help improve YAPTIDE by sending anonymous error reports and performance data? They contain no personal data and no project files.';
+	'Help improve YAPTIDE by sending anonymous error reports and performance data? They contain no personal data and no project files. You can change this later in Diagnostics.';
 
 /**
  * Asks once for consent to remote reporting, only when the build has a DSN,
@@ -18,9 +18,9 @@ export function TelemetryConsentPrompt({ children }: { children?: ReactNode }) {
 	useEffect(() => {
 		if (getRemoteReportingStatus() !== 'awaiting-consent') return;
 
-		const choose = (key: SnackbarKey, granted: boolean) => {
+		const choose = (snackbarKey: SnackbarKey, granted: boolean) => {
 			setConsent(granted ? 'granted' : 'denied');
-			closeSnackbar(key);
+			closeSnackbar(snackbarKey);
 		};
 
 		const key = enqueueSnackbar(CONSENT_PROMPT_MESSAGE, {
@@ -49,7 +49,13 @@ export function TelemetryConsentPrompt({ children }: { children?: ReactNode }) {
 			)
 		});
 
+		// the choice can also be made in the Diagnostics dialog
+		const unsubscribe = subscribeConsent(state => {
+			if (state !== 'unset') closeSnackbar(key);
+		});
+
 		return () => {
+			unsubscribe();
 			closeSnackbar(key);
 		};
 	}, [enqueueSnackbar, closeSnackbar]);
