@@ -2,12 +2,11 @@ import AutoStoriesIcon from '@mui/icons-material/AutoStories';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import PersonIcon from '@mui/icons-material/Person';
-import { Badge, Box, List, useTheme } from '@mui/material';
+import { Box, List, useTheme } from '@mui/material';
 import Typography from '@mui/material/Typography';
 import { SyntheticEvent, useMemo } from 'react';
 
 import { useConfig } from '../../../config/ConfigService';
-import { useErrorCount } from '../../../observability/useDiagnostics';
 import { AuthContext, useAuth } from '../../../services/AuthService';
 import { useDialog } from '../../../services/DialogService';
 import { useStore } from '../../../services/StoreService';
@@ -17,20 +16,6 @@ import YaptideDark from './logos/Yaptide';
 import YaptideLight from './logos/YaptideLight';
 import NavPanelElement from './NavPanelElement';
 import { useMenuOptions } from './useMenuOptions';
-
-// read by screen readers, not shown
-const VISUALLY_HIDDEN = {
-	position: 'absolute',
-	// strings, because in sx the number 1 means 100%
-	width: '1px',
-	height: '1px',
-	margin: '-1px',
-	padding: 0,
-	border: 0,
-	overflow: 'hidden',
-	clip: 'rect(0 0 0 0)',
-	whiteSpace: 'nowrap'
-} as const;
 
 type NavPanelProps = {
 	handleChange: (event: SyntheticEvent, value: string) => void;
@@ -131,8 +116,6 @@ export default function NavPanel(props: NavPanelProps) {
 
 	const { handleChange, tabsValue } = props;
 	const { open: openDiagnostics } = useDialog('diagnostics');
-	const errorCount = useErrorCount();
-	const errorText = `${errorCount} error${errorCount === 1 ? '' : 's'}`;
 
 	return (
 		<Box
@@ -189,34 +172,10 @@ export default function NavPanel(props: NavPanelProps) {
 					<NavPanelElement
 						menuOption={{
 							label: 'Diagnostics',
-							// the badge is hidden from screen readers, they read the count here
-							richLabel: (
-								<>
-									Diagnostics
-									{errorCount > 0 && (
-										<Box
-											component='span'
-											sx={VISUALLY_HIDDEN}>
-											{` (${errorText})`}
-										</Box>
-									)}
-								</>
-							),
-							tooltipLabel:
-								errorCount > 0
-									? `Diagnostics: ${errorText} since the page was loaded`
-									: 'Diagnostics',
+							tooltipLabel: 'Diagnostics',
 							value: 'diagnostics',
 							disabled: false,
-							icon: (
-								<Badge
-									badgeContent={errorCount}
-									color='error'
-									max={99}
-									aria-hidden>
-									<MonitorHeartIcon fontSize='large' />
-								</Badge>
-							)
+							icon: <MonitorHeartIcon fontSize='large' />
 						}}
 						open={true}
 						handleChange={() => openDiagnostics()}
