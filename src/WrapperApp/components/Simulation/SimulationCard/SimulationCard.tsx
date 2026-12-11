@@ -1,5 +1,4 @@
 import { Card, CardProps, Divider, useTheme } from '@mui/material';
-import { formatDate } from 'date-fns/format';
 import { useState } from 'react';
 
 import { useStore } from '../../../../services/StoreService';
@@ -9,6 +8,7 @@ import {
 	SimulationInputFiles,
 	StatusState
 } from '../../../../types/ResponseTypes';
+import { formatDateTime } from '../../../../util/time';
 import { SimulationCardActions } from './SimulationCardActions';
 import { SimulationCardContent } from './SimulationCardContent';
 import { SimulationCardHeader } from './SimulationCardHeader';
@@ -65,8 +65,6 @@ export default function SimulationCard({
 	const startDate = new Date(startTime);
 	const endDate = endTime ? new Date(endTime) : new Date();
 	const duration = endDate ? endDate.valueOf() - startDate.valueOf() : 0;
-
-	const formatDateTime = (date: Date) => formatDate(date, 'yyyy-MM-dd HH:mm:ss');
 
 	const highlightColor = statusColor(
 		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
