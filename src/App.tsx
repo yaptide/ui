@@ -6,6 +6,7 @@ import { cloneElement, JSX, ReactElement, useMemo } from 'react';
 import * as THREE from 'three';
 
 import { ConfigProvider } from './config/ConfigService';
+import { TelemetryConsentPrompt } from './observability';
 import { PythonConverterService } from './PythonConverter/PythonConverterService';
 import { Auth } from './services/AuthService';
 import { DialogProvider } from './services/DialogService';
@@ -130,6 +131,7 @@ function App() {
 				<StyledEngineProvider injectFirst />,
 				<ThemeProvider theme={theme} />,
 				<SnackbarProvider maxSnack={3} />,
+				<TelemetryConsentPrompt />,
 				<KeycloakAuth />,
 				<Store />,
 				<Geant4DatasetContextProvider />,

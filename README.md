@@ -20,3 +20,24 @@ For the git blame configuration to work correctly, it is necessary to set the fo
 ```bash
 git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
+
+## Observability
+
+The app records errors, logs, metrics (such as Web Vitals) and spans through `src/observability`. Code calls `captureError`, `log`, `recordMetric`, `measure` and `startTimer` from there, never a vendor SDK.
+
+- **Always on, local only.** Everything is kept in an in-memory buffer of the current page load. It leaves the browser only when the user exports it.
+- **Remote reporting is optional.** Set a DSN of a Sentry-compatible server, for example self-hosted [GlitchTip](https://glitchtip.com/) or Sentry, at build time. Without a DSN the app sends nothing and does not download the SDK.
+- **Opt-in.** With a DSN, the app asks the user once and sends reports only after they agree. A choice made in one tab applies to all tabs. It does not ask when the browser sends Global Privacy Control or Do Not Track.
+- **Scrubbed.** Reports carry no user data, cookies, headers other than the browser's user agent (to tell browser-specific errors apart) or project content, and no console output or clicked elements. Query strings are removed from the URLs the app knows about (page, requests, breadcrumbs, messages). E-mails, tokens and the username are removed from messages, and messages are cut to 1000 characters.
+- **IP addresses.** The browser's IP address reaches the server with every request. Turn off IP storage in the server: in GlitchTip and Sentry, enable *Prevent Storing of IP Addresses* (or *Data Scrubber* and *Use Default Scrubbers*) in the project settings.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `REACT_APP_SENTRY_DSN` | empty | DSN of the GlitchTip/Sentry project; empty turns remote reporting off |
+| `REACT_APP_TELEMETRY_ENVIRONMENT` | `<demo\|full>-<deployment>` | environment shown in reports |
+| `REACT_APP_TELEMETRY_TRACES_SAMPLE_RATE` | `0.1` | share of sessions that record performance traces |
+| `REACT_APP_TELEMETRY_TRACE_PROPAGATION_TARGETS` | empty | comma-separated URL prefixes that get the `sentry-trace` and `baggage` headers |
+
+Trace headers are not sent to the backend by default, because its CORS configuration allows only `Content-Type` and `Authorization`. Add the backend URL to `REACT_APP_TELEMETRY_TRACE_PROPAGATION_TARGETS` only after you allow `sentry-trace` and `baggage` there.
+
+The Docker image takes the DSN as a build argument (`docker build --build-arg SENTRY_DSN=...`). The official deployments, GitHub Pages and the Docker images built by the GitHub workflows, are built without a DSN, so they send nothing; remote reporting is only prepared for later use. To try it, run the app with a DSN of a local GlitchTip, for example `REACT_APP_SENTRY_DSN=... npm start`.
