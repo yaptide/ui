@@ -84,7 +84,11 @@ export function SimulationListRow({
 	const progressPercent = simulationProgress(totals);
 	const showProgress = needsProgressBar(simulationStatus.jobState) && totals !== undefined;
 
-	const durationMs = computeDurationMs(simulationStatus.startTime, simulationStatus.endTime);
+	const durationMs = computeDurationMs(
+		simulationStatus.startTime,
+		simulationStatus.endTime,
+		effectiveState
+	);
 	const formattedStart = formatDateTimeSafe(simulationStatus.startTime);
 	const formattedEnd = simulationStatus.endTime
 		? formatDateTimeSafe(simulationStatus.endTime)
@@ -160,7 +164,9 @@ export function SimulationListRow({
 					'& > td': {
 						borderBottom: expanded ? 'none' : undefined,
 						verticalAlign: 'middle',
-						py: 1.25,
+						py: 1.25
+					},
+					'& > td:not(:first-of-type)': {
 						px: 1
 					}
 				}}>

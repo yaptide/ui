@@ -24,6 +24,7 @@ import {
 	formatDateTimeSafe,
 	formatNumber,
 	formatTaskEta,
+	isNonTerminalState,
 	METADATA_LABELS
 } from './SimulationListHelpers';
 
@@ -230,7 +231,8 @@ export function SimulationListRowDetails({
 							label='Ended'
 							value={
 								<Typography variant='caption'>
-									{formattedEnd ?? 'In progress / —'}
+									{formattedEnd ??
+										(isNonTerminalState(effectiveState) ? 'In progress' : '—')}
 								</Typography>
 							}
 						/>

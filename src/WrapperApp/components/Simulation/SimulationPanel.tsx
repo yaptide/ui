@@ -20,13 +20,17 @@ interface SimulationPanelProps {
 	goToEditor?: () => void;
 	source: SimulationFetchSource;
 	setSource: (source: SimulationFetchSource) => void;
+	viewMode: SimulationViewMode;
+	setViewMode: (viewMode: SimulationViewMode) => void;
 }
 
 export default function SimulationPanel({
 	goToResults,
 	goToEditor,
 	source,
-	setSource
+	setSource,
+	viewMode,
+	setViewMode
 }: SimulationPanelProps) {
 	const theme = useTheme();
 	const { yaptideEditor } = useStore();
@@ -34,7 +38,6 @@ export default function SimulationPanel({
 	const [showInputFilesEditor, setShowInputFilesEditor] = useState(false);
 	const [inputFiles, setInputFiles] = useState<SimulationInputFiles>();
 	const [inputFilesTitle, setInputFilesTitle] = useState<string>();
-	const [viewMode, setViewMode] = useState<SimulationViewMode>('grid');
 	const isBackendAlive = useIsBackendAlive();
 	const { addFiles } = useInputFiles();
 	const modalInputFiles = (inputFiles ?? {}) as InputFiles;

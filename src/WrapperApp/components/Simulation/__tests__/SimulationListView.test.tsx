@@ -4,6 +4,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { OrderBy, OrderType } from '../../../../types/RequestTypes';
 import { JobStatusData, StatusState } from '../../../../types/ResponseTypes';
 import { PaginatedSimulationCardGrid } from '../SimulationCardGrid';
+import { computeDurationMs } from '../SimulationList/SimulationListHelpers';
 import { SimulationListView } from '../SimulationList/SimulationListView';
 import { SimulationViewSwitcher } from '../SimulationViewSwitcher';
 
@@ -319,5 +320,102 @@ describe('SimulationListView', () => {
 
 		expect(container.querySelector('table[aria-label="Simulations list"]')).not.toBeNull();
 		expect(container.textContent).toContain('Proton Bragg Peak');
+	});
+
+	test('shows em-dash for duration and ended time on canceled simulation without endTime', () => {
+		const canceledSimulation: JobStatusData = {
+			jobId: 'job-canceled-0001',
+			title: 'Canceled Local Geant4',
+			startTime: '2026-12-06T12:00:00Z',
+			jobState: StatusState.CANCELED,
+			metadata: {
+				platform: 'DIRECT',
+				server: 'Local',
+				inputType: 'editor',
+				simType: 'Geant4'
+			}
+		};
+
+		renderNode(root, <SimulationListView simulations={[canceledSimulation]} />);
+
+		const bodyRow = container.querySelector('tbody tr');
+		const cells = bodyRow?.querySelectorAll('td');
+		const durationCell = cells?.[5];
+
+		expect(durationCell?.textContent).toBe('—');
+
+		const expandBtn = container.querySelector<HTMLButtonElement>(
+			'button[aria-label="Expand simulation details"]'
+		);
+
+		act(() => expandBtn?.click());
+
+		expect(container.textContent).not.toContain('In progress');
+	});
+
+	test('applies narrow padding to the expand column cells in header and body', () => {
+		renderNode(root, <SimulationListView simulations={[completedSimulation]} />);
+
+		const headerExpandCell = container.querySelector<HTMLTableCellElement>(
+			'thead tr th:first-of-type'
+		);
+
+		const bodyExpandCell = container.querySelector<HTMLTableCellElement>(
+			'tbody tr:first-of-type td:first-of-type'
+		);
+
+		expect(headerExpandCell).not.toBeNull();
+		expect(bodyExpandCell).not.toBeNull();
+
+		const headerStyle = getComputedStyle(headerExpandCell!);
+		const bodyStyle = getComputedStyle(bodyExpandCell!);
+
+		expect(headerStyle.paddingLeft).toBe('4px');
+		expect(headerStyle.paddingRight).toBe('0px');
+		expect(bodyStyle.paddingLeft).toBe('4px');
+		expect(bodyStyle.paddingRight).toBe('0px');
+	});
+});
+
+describe('computeDurationMs', () => {
+	test('uses endTime when provided regardless of state', () => {
+		expect(
+			computeDurationMs('2026-12-06T12:00:00Z', '2026-12-06T12:05:30Z', StatusState.COMPLETED)
+		).toBe(330_000);
+
+		expect(
+			computeDurationMs('2026-12-06T12:00:00Z', '2026-12-06T12:01:00Z', StatusState.CANCELED)
+		).toBe(60_000);
+	});
+
+	test('falls back to now only for non-terminal states without endTime', () => {
+		const startTime = new Date(Date.now() - 5_000).toISOString();
+
+		for (const state of [
+			StatusState.PENDING,
+			StatusState.RUNNING,
+			StatusState.MERGING_QUEUED,
+			StatusState.MERGING_RUNNING
+		]) {
+			const duration = computeDurationMs(startTime, undefined, state);
+
+			expect(duration).toBeDefined();
+			expect(duration).toBeGreaterThanOrEqual(4_000);
+		}
+	});
+
+	test('returns undefined for terminal or unknown states without endTime', () => {
+		const startTime = '2026-12-06T12:00:00Z';
+
+		for (const state of [
+			StatusState.COMPLETED,
+			StatusState.FAILED,
+			StatusState.CANCELED,
+			StatusState.LOCAL,
+			StatusState.UNKNOWN,
+			undefined
+		]) {
+			expect(computeDurationMs(startTime, undefined, state)).toBeUndefined();
+		}
 	});
 });

@@ -112,7 +112,7 @@ export function SimulationListView({
 						tableLayout: 'fixed'
 					}}>
 					<colgroup>
-						<col style={{ width: '36px' }} />
+						<col style={{ width: '44px' }} />
 						<col />
 						<col style={{ width: '112px' }} />
 						<col style={{ width: '175px' }} />
@@ -134,8 +134,10 @@ export function SimulationListView({
 									letterSpacing: '0.04em',
 									color: theme.palette.text.secondary,
 									py: 1.25,
-									px: 1,
 									whiteSpace: 'nowrap'
+								},
+								'& > th:not(:first-of-type)': {
+									px: 1
 								}
 							}}>
 							<TableCell

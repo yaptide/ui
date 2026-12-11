@@ -28,6 +28,7 @@ import { Geant4DatasetsType } from './components/Simulation/Geant4DatasetDownloa
 import { RunSimulationFunctionType } from './components/Simulation/RunSimulationForm';
 import RunSimulationPanel from './components/Simulation/RunSimulationPanel';
 import SimulationPanel from './components/Simulation/SimulationPanel';
+import { SimulationViewMode } from './components/Simulation/SimulationViewSwitcher';
 import { useRunGeant4LocalWorkerSimulation } from './UseRunGeant4LocalWorkerSimulation';
 import { useRunRemoteWorkerSimulation } from './UseRunRemoteWorkerSimulation';
 
@@ -82,6 +83,9 @@ function WrapperApp() {
 		simulationPanelPresentedSimulationsSource,
 		setSimulationPanelPresentedSimulationsSource
 	] = useState<SimulationFetchSource>('local');
+
+	const [simulationPanelViewMode, setSimulationPanelViewMode] =
+		useState<SimulationViewMode>('grid');
 
 	useEffect(() => {
 		setSimulationPanelPresentedSimulationsSource(
@@ -287,6 +291,8 @@ function WrapperApp() {
 						goToEditor={() => setTabsValue('editor')}
 						source={simulationPanelPresentedSimulationsSource}
 						setSource={setSimulationPanelPresentedSimulationsSource}
+						viewMode={simulationPanelViewMode}
+						setViewMode={setSimulationPanelViewMode}
 					/>
 				</TabPanel>
 
