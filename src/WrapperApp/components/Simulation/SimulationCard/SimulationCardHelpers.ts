@@ -16,6 +16,7 @@ interface SimulationCardHelpersProps {
 	loadResults: ((jobId: string | null) => void) | undefined;
 	setDisableLoadJson: React.Dispatch<React.SetStateAction<boolean>>;
 	showInputFiles: ((inputFiles?: SimulationInputFiles, title?: string) => void) | undefined;
+	goToEditor?: () => void;
 	simulationStatus: JobStatusData;
 	yaptideEditor: YaptideEditor | undefined;
 }
@@ -24,6 +25,7 @@ const SimulationCardHelpers = ({
 	loadResults,
 	setDisableLoadJson,
 	showInputFiles,
+	goToEditor,
 	simulationStatus,
 	yaptideEditor
 }: SimulationCardHelpersProps) => {
@@ -138,7 +140,7 @@ const SimulationCardHelpers = ({
 			return enqueueSnackbar('Could not load json file', { variant: 'error' });
 		}
 
-		loadFromJson(inputJson);
+		loadFromJson(inputJson, goToEditor);
 	};
 
 	return {
