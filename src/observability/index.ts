@@ -30,5 +30,5 @@ export {
 	type Timer
 } from './telemetry';
 export { TelemetryConsentPrompt } from './TelemetryConsentPrompt';
-export { useDiagnosticsSnapshot, useErrorCount, useRemoteReporting } from './useDiagnostics';
+export { useDiagnosticsSnapshot, useRemoteReporting } from './useDiagnostics';
 export { reportWebVitals, WEB_VITAL_PREFIX } from './webVitals';

@@ -8,13 +8,6 @@ export function useDiagnosticsSnapshot() {
 	return useSyncExternalStore(diagnostics.subscribe, diagnostics.getSnapshot);
 }
 
-const getErrorCount = () => diagnostics.getSnapshot().errorCount;
-
-/** Only the number of errors, so a component re-renders when it changes, not on every entry. */
-export function useErrorCount() {
-	return useSyncExternalStore(diagnostics.subscribe, getErrorCount);
-}
-
 /** Whether reports are sent, and a setter for the user's choice. */
 export function useRemoteReporting() {
 	// the status depends on the consent, so re-read it whenever the consent changes
