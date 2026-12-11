@@ -105,6 +105,7 @@ export class FigureManager
 		const [world] = this.figures;
 		const parent =
 			isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
+		figure.name = this.figureContainer.uniqueNameForChild(figure);
 		parent.add(figure);
 
 		// A container signals the addition itself, the World is a figure and does not
