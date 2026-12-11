@@ -108,7 +108,11 @@ export function PaginatedSimulationCardGrid({
 	return (
 		<Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
 			{viewMode === 'list' ? (
-				<SimulationListView {...simulationCardGridProps} />
+				<SimulationListView
+					{...simulationCardGridProps}
+					orderBy={pageData.orderBy}
+					orderType={pageData.orderType}
+				/>
 			) : (
 				<SimulationCardGrid {...simulationCardGridProps} />
 			)}

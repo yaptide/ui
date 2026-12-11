@@ -4,7 +4,13 @@ import { createRoot, Root } from 'react-dom/client';
 import { OrderBy, OrderType } from '../../../../types/RequestTypes';
 import { JobStatusData, StatusState } from '../../../../types/ResponseTypes';
 import { PaginatedSimulationCardGrid } from '../SimulationCardGrid';
-import { computeDurationMs } from '../SimulationList/SimulationListHelpers';
+import {
+	computeDurationMs,
+	countByStatusFilter,
+	filterSimulations,
+	INITIAL_SIMULATION_FILTERS,
+	sortSimulations
+} from '../SimulationList/SimulationListHelpers';
 import { SimulationListView } from '../SimulationList/SimulationListView';
 import { SimulationViewSwitcher } from '../SimulationViewSwitcher';
 
@@ -374,6 +380,412 @@ describe('SimulationListView', () => {
 		expect(headerStyle.paddingRight).toBe('0px');
 		expect(bodyStyle.paddingLeft).toBe('4px');
 		expect(bodyStyle.paddingRight).toBe('0px');
+	});
+
+	test('sorts rows by every main column header and toggles direction', () => {
+		const canceledSimulation: JobStatusData = {
+			jobId: 'job-canceled-0001',
+			title: 'Alpha Canceled',
+			startTime: '2026-12-06T11:00:00Z',
+			jobState: StatusState.CANCELED,
+			metadata: {
+				platform: 'DIRECT',
+				server: 'Local',
+				inputType: 'editor',
+				simType: 'Geant4'
+			}
+		};
+
+		const shortCompletedSimulation: JobStatusData = {
+			jobId: 'job-short-0002',
+			title: 'Zeta Short Run',
+			startTime: '2026-12-06T12:30:00Z',
+			endTime: '2026-12-06T12:31:00Z',
+			jobState: StatusState.COMPLETED,
+			metadata: {
+				platform: 'DIRECT',
+				server: 'Yaptide',
+				inputType: 'editor',
+				simType: 'shieldhit'
+			},
+			jobTasksSummary: {
+				ntasks: 1,
+				requestedPrimaries: 500,
+				simulatedPrimaries: 500,
+				taskStates: { COMPLETED: 1 }
+			}
+		};
+
+		const sims = [completedSimulation, shortCompletedSimulation, canceledSimulation];
+
+		const getRenderedTitles = () =>
+			Array.from(container.querySelectorAll('tbody tr')).reduce<string[]>((acc, row) => {
+				const cells = row.querySelectorAll('td');
+
+				// Skip expandable details rows (colSpan=7 -> single td)
+				if (cells.length > 1) {
+					acc.push(cells[1].textContent ?? '');
+				}
+
+				return acc;
+			}, []);
+
+		const clickHeader = (label: string) => {
+			const btn = Array.from(container.querySelectorAll('thead th span[role="button"]')).find(
+				el => el.textContent?.includes(label)
+			) as HTMLElement | undefined;
+
+			expect(btn).toBeDefined();
+			act(() => btn?.click());
+		};
+
+		renderNode(
+			root,
+			<SimulationListView
+				simulations={sims}
+				orderBy={OrderBy.START_TIME}
+				orderType={OrderType.DESCEND}
+			/>
+		);
+
+		// Initially preserves incoming order
+		expect(getRenderedTitles()).toEqual([
+			'Proton Bragg Peak',
+			'Zeta Short Run',
+			'Alpha Canceled'
+		]);
+
+		// Simulation (title): asc then desc
+		clickHeader('Simulation');
+		expect(getRenderedTitles()).toEqual([
+			'Alpha Canceled',
+			'Proton Bragg Peak',
+			'Zeta Short Run'
+		]);
+		clickHeader('Simulation');
+		expect(getRenderedTitles()).toEqual([
+			'Zeta Short Run',
+			'Proton Bragg Peak',
+			'Alpha Canceled'
+		]);
+
+		// Status: asc (CANCELED before COMPLETED) then desc
+		clickHeader('Status');
+		expect(getRenderedTitles()[0]).toBe('Alpha Canceled');
+		clickHeader('Status');
+		expect(getRenderedTitles()[2]).toBe('Alpha Canceled');
+
+		// Primaries & Tasks: desc (100k, 500, missing last) then asc (500, 100k, missing last)
+		clickHeader('Primaries & Tasks');
+		expect(getRenderedTitles()).toEqual([
+			'Proton Bragg Peak',
+			'Zeta Short Run',
+			'Alpha Canceled'
+		]);
+		clickHeader('Primaries & Tasks');
+		expect(getRenderedTitles()).toEqual([
+			'Zeta Short Run',
+			'Proton Bragg Peak',
+			'Alpha Canceled'
+		]);
+
+		// Started: desc (12:30, 12:00, 11:00) then asc (11:00, 12:00, 12:30)
+		clickHeader('Started');
+		expect(getRenderedTitles()).toEqual([
+			'Zeta Short Run',
+			'Proton Bragg Peak',
+			'Alpha Canceled'
+		]);
+		clickHeader('Started');
+		expect(getRenderedTitles()).toEqual([
+			'Alpha Canceled',
+			'Proton Bragg Peak',
+			'Zeta Short Run'
+		]);
+
+		// Duration: desc (5m30s, 1m, missing last) then asc (1m, 5m30s, missing last)
+		clickHeader('Duration');
+		expect(getRenderedTitles()).toEqual([
+			'Proton Bragg Peak',
+			'Zeta Short Run',
+			'Alpha Canceled'
+		]);
+		clickHeader('Duration');
+		expect(getRenderedTitles()).toEqual([
+			'Zeta Short Run',
+			'Proton Bragg Peak',
+			'Alpha Canceled'
+		]);
+
+		// Changing footer orderBy/orderType resets local column sort to incoming order
+		renderNode(
+			root,
+			<SimulationListView
+				simulations={sims}
+				orderBy={OrderBy.END_TIME}
+				orderType={OrderType.DESCEND}
+			/>
+		);
+
+		expect(getRenderedTitles()).toEqual([
+			'Proton Bragg Peak',
+			'Zeta Short Run',
+			'Alpha Canceled'
+		]);
+	});
+
+	test('filters rows by status pills, displays empty filtered state, and clears filters', () => {
+		const canceledSimulation: JobStatusData = {
+			jobId: 'job-canceled-0001',
+			title: 'Canceled Local Geant4',
+			startTime: '2026-12-06T11:00:00Z',
+			jobState: StatusState.CANCELED,
+			metadata: {
+				platform: 'DIRECT',
+				server: 'Local',
+				inputType: 'editor',
+				simType: 'Geant4'
+			}
+		};
+
+		renderNode(
+			root,
+			<SimulationListView
+				simulations={[completedSimulation, runningSimulation, canceledSimulation]}
+			/>
+		);
+
+		const getRenderedTitles = () =>
+			Array.from(container.querySelectorAll('tbody tr')).reduce<string[]>((acc, row) => {
+				const cells = row.querySelectorAll('td');
+
+				if (cells.length > 1) {
+					acc.push(cells[1].textContent ?? '');
+				}
+
+				return acc;
+			}, []);
+
+		const clickStatusPill = (label: string) => {
+			const group = container.querySelector('[aria-label="Filter by status"]');
+			const chip = Array.from(group?.querySelectorAll('[role="button"]') ?? []).find(el =>
+				el.textContent?.startsWith(label)
+			) as HTMLElement | undefined;
+
+			expect(chip).toBeDefined();
+			act(() => chip?.click());
+		};
+
+		clickStatusPill('Finished');
+		expect(getRenderedTitles()).toEqual(['Proton Bragg Peak']);
+		expect(container.textContent).toContain('Showing 1 of 3 simulations');
+
+		clickStatusPill('Running');
+		expect(getRenderedTitles()).toEqual(['Geant4 Carbon Beam']);
+
+		clickStatusPill('Canceled');
+		expect(getRenderedTitles()).toEqual(['Canceled Local Geant4']);
+
+		clickStatusPill('Failed');
+		expect(container.textContent).toContain('No simulations match the current filters');
+
+		const clearBtn = Array.from(container.querySelectorAll('button')).find(
+			b => b.textContent === 'Clear all filters'
+		);
+
+		expect(clearBtn).toBeDefined();
+		act(() => clearBtn?.click());
+		expect(getRenderedTitles()).toEqual([
+			'Proton Bragg Peak',
+			'Geant4 Carbon Beam',
+			'Canceled Local Geant4'
+		]);
+
+		// Expanding advanced Filters reveals date/time, duration, and size range inputs
+		const filtersBtn = Array.from(container.querySelectorAll('button')).find(b =>
+			b.textContent?.startsWith('Filters')
+		);
+
+		expect(filtersBtn).toBeDefined();
+		act(() => filtersBtn?.click());
+		expect(container.querySelectorAll('input[type="datetime-local"]').length).toBe(4);
+		expect(container.querySelectorAll('input[type="number"]').length).toBe(4);
+	});
+});
+
+describe('filterSimulations', () => {
+	const pendingSim: JobStatusData = {
+		jobId: 'job-pending-1',
+		title: 'Pending Job',
+		startTime: '2026-12-06T10:00:00Z',
+		jobState: StatusState.PENDING,
+		metadata: { platform: 'BATCH', server: 'Ares', inputType: 'editor', simType: 'shieldhit' }
+	};
+
+	const mergingSim: JobStatusData = {
+		jobId: 'job-merging-2',
+		title: 'Merging Job',
+		startTime: '2026-12-06T11:00:00Z',
+		jobState: StatusState.MERGING_RUNNING,
+		metadata: { platform: 'BATCH', server: 'Ares', inputType: 'editor', simType: 'shieldhit' },
+		jobTasksSummary: {
+			ntasks: 2,
+			requestedPrimaries: 25000,
+			simulatedPrimaries: 25000,
+			taskStates: { COMPLETED: 2 }
+		}
+	};
+
+	const failedSim: JobStatusData = {
+		jobId: 'job-failed-3',
+		title: 'Failed Job',
+		startTime: '2026-12-06T14:00:00Z',
+		endTime: '2026-12-06T14:00:45Z',
+		jobState: StatusState.FAILED,
+		metadata: { platform: 'DIRECT', server: 'Yaptide', inputType: 'files', simType: 'fluka' },
+		jobTasksSummary: {
+			ntasks: 1,
+			requestedPrimaries: 5000,
+			simulatedPrimaries: 100,
+			taskStates: { FAILED: 1 }
+		}
+	};
+
+	const canceledSim: JobStatusData = {
+		jobId: 'job-canceled-4',
+		title: 'Canceled Job',
+		startTime: '2026-12-06T15:00:00Z',
+		jobState: StatusState.CANCELED,
+		metadata: { platform: 'DIRECT', server: 'Local', inputType: 'editor', simType: 'Geant4' }
+	};
+
+	const allSims = [
+		completedSimulation,
+		runningSimulation,
+		pendingSim,
+		mergingSim,
+		failedSim,
+		canceledSim
+	];
+
+	test('counts statuses accurately across all categories', () => {
+		expect(countByStatusFilter(allSims)).toEqual({
+			all: 6,
+			running: 2,
+			pending: 1,
+			finished: 1,
+			failed: 1,
+			canceled: 1
+		});
+	});
+
+	test('filters by start date, end time, duration with units, size, and search', () => {
+		const fixedNowMs = new Date('2026-12-06T13:10:00Z').getTime();
+
+		// Start date range
+		expect(
+			filterSimulations(
+				allSims,
+				{
+					...INITIAL_SIMULATION_FILTERS,
+					startFrom: '2026-12-06T12:00:00Z',
+					startTo: '2026-12-06T14:00:00Z'
+				},
+				fixedNowMs
+			).map(s => s.jobId)
+		).toEqual([completedSimulation.jobId, runningSimulation.jobId, failedSim.jobId]);
+
+		// End time range excludes jobs without endTime
+		expect(
+			filterSimulations(
+				allSims,
+				{
+					...INITIAL_SIMULATION_FILTERS,
+					endFrom: '2026-12-06T12:00:00Z',
+					endTo: '2026-12-06T13:00:00Z'
+				},
+				fixedNowMs
+			).map(s => s.jobId)
+		).toEqual([completedSimulation.jobId]);
+
+		// Duration range in minutes (completedSimulation = 5.5m, runningSimulation = 10m, failedSim = 0.75m)
+		expect(
+			filterSimulations(
+				allSims,
+				{
+					...INITIAL_SIMULATION_FILTERS,
+					durationMin: '5',
+					durationMax: '12',
+					durationUnit: 'min'
+				},
+				fixedNowMs
+			).map(s => s.jobId)
+		).toEqual([completedSimulation.jobId, runningSimulation.jobId]);
+
+		// Size (requested primaries) range
+		expect(
+			filterSimulations(
+				allSims,
+				{
+					...INITIAL_SIMULATION_FILTERS,
+					sizeMin: '10000',
+					sizeMax: '50000'
+				},
+				fixedNowMs
+			).map(s => s.jobId)
+		).toEqual([runningSimulation.jobId, mergingSim.jobId]);
+
+		// Search matches jobId or title case-insensitively
+		expect(
+			filterSimulations(
+				allSims,
+				{
+					...INITIAL_SIMULATION_FILTERS,
+					search: 'bragg'
+				},
+				fixedNowMs
+			).map(s => s.jobId)
+		).toEqual([completedSimulation.jobId]);
+	});
+});
+
+describe('sortSimulations', () => {
+	test('sorts numeric titles naturally and keeps missing durations at the end', () => {
+		const sim2: JobStatusData = {
+			...completedSimulation,
+			jobId: 'sim-2',
+			title: 'Run 2',
+			startTime: '2026-12-06T12:00:00Z',
+			endTime: '2026-12-06T12:02:00Z'
+		};
+
+		const sim10: JobStatusData = {
+			...completedSimulation,
+			jobId: 'sim-10',
+			title: 'Run 10',
+			startTime: '2026-12-06T12:00:00Z',
+			endTime: '2026-12-06T12:01:00Z'
+		};
+
+		const simNoDuration: JobStatusData = {
+			...completedSimulation,
+			jobId: 'sim-canceled',
+			title: 'Run 1',
+			jobState: StatusState.CANCELED,
+			endTime: undefined
+		};
+
+		expect(
+			sortSimulations([sim10, sim2, simNoDuration], 'title', 'asc').map(s => s.title)
+		).toEqual(['Run 1', 'Run 2', 'Run 10']);
+
+		expect(
+			sortSimulations([simNoDuration, sim2, sim10], 'duration', 'asc').map(s => s.jobId)
+		).toEqual(['sim-10', 'sim-2', 'sim-canceled']);
+
+		expect(
+			sortSimulations([simNoDuration, sim10, sim2], 'duration', 'desc').map(s => s.jobId)
+		).toEqual(['sim-2', 'sim-10', 'sim-canceled']);
 	});
 });
 
