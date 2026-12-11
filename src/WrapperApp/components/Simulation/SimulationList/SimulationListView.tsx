@@ -25,6 +25,8 @@ import {
 } from '../../../../types/ResponseTypes';
 import { SimulationListFilters } from './SimulationListFilters';
 import {
+	countByPlatformFilter,
+	countBySimulatorFilter,
 	countByStatusFilter,
 	DEFAULT_SORT_DIRECTION,
 	filterSimulations,
@@ -54,6 +56,8 @@ const SORTABLE_COLUMNS: Array<{
 	align?: 'left' | 'right';
 }> = [
 	{ id: 'title', label: 'Simulation' },
+	{ id: 'simulator', label: 'Simulator' },
+	{ id: 'platform', label: 'Platform' },
 	{ id: 'status', label: 'Status' },
 	{ id: 'primaries', label: 'Primaries & Tasks' },
 	{ id: 'startTime', label: 'Started' },
@@ -100,6 +104,8 @@ export function SimulationListView({
 	};
 
 	const statusCounts = useMemo(() => countByStatusFilter(simulations ?? []), [simulations]);
+	const simulatorCounts = useMemo(() => countBySimulatorFilter(simulations ?? []), [simulations]);
+	const platformCounts = useMemo(() => countByPlatformFilter(simulations ?? []), [simulations]);
 
 	const filteredSimulations = useMemo(() => {
 		if (!simulations) return undefined;
@@ -172,6 +178,8 @@ export function SimulationListView({
 				filters={filters}
 				onChange={setFilters}
 				statusCounts={statusCounts}
+				simulatorCounts={simulatorCounts}
+				platformCounts={platformCounts}
 				totalCount={simulations.length}
 				filteredCount={displayedSimulations.length}
 			/>
@@ -217,14 +225,16 @@ export function SimulationListView({
 						size='small'
 						aria-label='Simulations list'
 						sx={{
-							minWidth: 960,
+							minWidth: 1180,
 							tableLayout: 'fixed'
 						}}>
 						<colgroup>
 							<col style={{ width: '44px' }} />
 							<col />
+							<col style={{ width: '130px' }} />
+							<col style={{ width: '104px' }} />
 							<col style={{ width: '116px' }} />
-							<col style={{ width: '185px' }} />
+							<col style={{ width: '180px' }} />
 							<col style={{ width: '148px' }} />
 							<col style={{ width: '110px' }} />
 							<col style={{ width: '240px' }} />

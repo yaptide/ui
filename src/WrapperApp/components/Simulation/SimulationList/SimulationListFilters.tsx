@@ -27,6 +27,7 @@ import { ReactNode, useState } from 'react';
 import {
 	countActiveRangeFilters,
 	DurationFilterUnit,
+	formatSimulatorLabel,
 	hasAnyActiveFilter,
 	INITIAL_SIMULATION_FILTERS,
 	parseDateBoundaryMs,
@@ -39,6 +40,8 @@ export interface SimulationListFiltersProps {
 	filters: SimulationListFilterState;
 	onChange: (next: SimulationListFilterState) => void;
 	statusCounts: Record<SimulationStatusFilter, number>;
+	simulatorCounts: Record<string, number>;
+	platformCounts: Record<string, number>;
 	totalCount: number;
 	filteredCount: number;
 }
@@ -171,6 +174,8 @@ export function SimulationListFilters({
 	filters,
 	onChange,
 	statusCounts,
+	simulatorCounts,
+	platformCounts,
 	totalCount,
 	filteredCount
 }: SimulationListFiltersProps) {
@@ -193,6 +198,38 @@ export function SimulationListFilters({
 
 		update({ status: filters.status === status ? 'all' : status });
 	};
+
+	const handleSimulatorClick = (simulator: string) => {
+		if (simulator === 'all') {
+			update({ simulator: 'all' });
+
+			return;
+		}
+
+		update({ simulator: filters.simulator === simulator ? 'all' : simulator });
+	};
+
+	const handlePlatformClick = (platform: string) => {
+		if (platform === 'all') {
+			update({ platform: 'all' });
+
+			return;
+		}
+
+		update({ platform: filters.platform === platform ? 'all' : platform });
+	};
+
+	const simulatorOptions = Object.keys(simulatorCounts).map(key => ({
+		id: key,
+		label: key === 'all' ? 'All' : (formatSimulatorLabel(key) ?? key),
+		count: simulatorCounts[key] ?? 0
+	}));
+
+	const platformOptions = Object.keys(platformCounts).map(key => ({
+		id: key,
+		label: key === 'all' ? 'All' : key,
+		count: platformCounts[key] ?? 0
+	}));
 
 	const hasStartFilter = Boolean(filters.startFrom.trim() || filters.startTo.trim());
 	const hasEndFilter = Boolean(filters.endFrom.trim() || filters.endTo.trim());
@@ -440,6 +477,199 @@ export function SimulationListFilters({
 							Reset
 						</Button>
 					)}
+				</Box>
+			</Box>
+
+			{/* Secondary Row: Simulator & Platform filter pills */}
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					flexWrap: 'wrap',
+					gap: 1.5,
+					px: 1.5,
+					py: 0.75,
+					borderTop: 1,
+					borderColor: alpha(theme.palette.divider, 0.7),
+					backgroundColor:
+						theme.palette.mode === 'dark'
+							? 'rgba(255, 255, 255, 0.015)'
+							: 'rgba(0, 0, 0, 0.012)'
+				}}>
+				{/* Simulator pills */}
+				<Box
+					role='group'
+					aria-label='Filter by simulator'
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						flexWrap: 'wrap',
+						gap: 0.65
+					}}>
+					<Typography
+						variant='caption'
+						sx={{
+							fontWeight: 700,
+							fontSize: '0.68rem',
+							textTransform: 'uppercase',
+							letterSpacing: '0.05em',
+							color: theme.palette.text.secondary,
+							mr: 0.25
+						}}>
+						Simulator
+					</Typography>
+					{simulatorOptions.map(option => {
+						const active = filters.simulator === option.id;
+						const accent = theme.palette.primary.main;
+
+						return (
+							<Chip
+								key={option.id}
+								size='small'
+								clickable
+								aria-pressed={active}
+								onClick={() => handleSimulatorClick(option.id)}
+								label={
+									<Box
+										sx={{
+											display: 'inline-flex',
+											alignItems: 'center',
+											gap: 0.55
+										}}>
+										<span>{option.label}</span>
+										<Box
+											component='span'
+											sx={{
+												px: 0.55,
+												py: 0.05,
+												borderRadius: 10,
+												fontSize: '0.66rem',
+												fontWeight: 600,
+												fontVariantNumeric: 'tabular-nums',
+												backgroundColor: active
+													? alpha(accent, 0.2)
+													: theme.palette.mode === 'dark'
+														? 'rgba(255, 255, 255, 0.08)'
+														: 'rgba(0, 0, 0, 0.06)',
+												color: active
+													? accent
+													: theme.palette.text.secondary
+											}}>
+											{option.count}
+										</Box>
+									</Box>
+								}
+								sx={{
+									'height': 25,
+									'fontWeight': active ? 600 : 500,
+									'fontSize': '0.75rem',
+									'borderRadius': 1.5,
+									'border': 1,
+									'borderColor': active
+										? alpha(accent, 0.6)
+										: theme.palette.divider,
+									'backgroundColor': active ? alpha(accent, 0.12) : 'transparent',
+									'color': active ? theme.palette.text.primary : 'text.secondary',
+									'&:hover': {
+										backgroundColor: active
+											? alpha(accent, 0.18)
+											: theme.palette.action.hover
+									}
+								}}
+							/>
+						);
+					})}
+				</Box>
+
+				<Divider
+					orientation='vertical'
+					flexItem
+					sx={{ display: { xs: 'none', sm: 'block' }, my: 0.25 }}
+				/>
+
+				{/* Platform pills */}
+				<Box
+					role='group'
+					aria-label='Filter by platform'
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						flexWrap: 'wrap',
+						gap: 0.65
+					}}>
+					<Typography
+						variant='caption'
+						sx={{
+							fontWeight: 700,
+							fontSize: '0.68rem',
+							textTransform: 'uppercase',
+							letterSpacing: '0.05em',
+							color: theme.palette.text.secondary,
+							mr: 0.25
+						}}>
+						Platform
+					</Typography>
+					{platformOptions.map(option => {
+						const active = filters.platform === option.id;
+						const accent = theme.palette.secondary.main;
+
+						return (
+							<Chip
+								key={option.id}
+								size='small'
+								clickable
+								aria-pressed={active}
+								onClick={() => handlePlatformClick(option.id)}
+								label={
+									<Box
+										sx={{
+											display: 'inline-flex',
+											alignItems: 'center',
+											gap: 0.55
+										}}>
+										<span>{option.label}</span>
+										<Box
+											component='span'
+											sx={{
+												px: 0.55,
+												py: 0.05,
+												borderRadius: 10,
+												fontSize: '0.66rem',
+												fontWeight: 600,
+												fontVariantNumeric: 'tabular-nums',
+												backgroundColor: active
+													? alpha(accent, 0.2)
+													: theme.palette.mode === 'dark'
+														? 'rgba(255, 255, 255, 0.08)'
+														: 'rgba(0, 0, 0, 0.06)',
+												color: active
+													? accent
+													: theme.palette.text.secondary
+											}}>
+											{option.count}
+										</Box>
+									</Box>
+								}
+								sx={{
+									'height': 25,
+									'fontWeight': active ? 600 : 500,
+									'fontSize': '0.75rem',
+									'borderRadius': 1.5,
+									'border': 1,
+									'borderColor': active
+										? alpha(accent, 0.6)
+										: theme.palette.divider,
+									'backgroundColor': active ? alpha(accent, 0.12) : 'transparent',
+									'color': active ? theme.palette.text.primary : 'text.secondary',
+									'&:hover': {
+										backgroundColor: active
+											? alpha(accent, 0.18)
+											: theme.palette.action.hover
+									}
+								}}
+							/>
+						);
+					})}
 				</Box>
 			</Box>
 

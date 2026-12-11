@@ -6,6 +6,8 @@ import { JobStatusData, StatusState } from '../../../../types/ResponseTypes';
 import { PaginatedSimulationCardGrid } from '../SimulationCardGrid';
 import {
 	computeDurationMs,
+	countByPlatformFilter,
+	countBySimulatorFilter,
 	countByStatusFilter,
 	filterSimulations,
 	INITIAL_SIMULATION_FILTERS,
@@ -209,16 +211,20 @@ describe('SimulationListView', () => {
 
 		expect(container.textContent).toContain('Proton Bragg Peak');
 		expect(container.textContent).toContain('Geant4 Carbon Beam');
+		expect(container.textContent).toContain('SHIELD-HIT12A');
+		expect(container.textContent).toContain('Geant4');
+		expect(container.textContent).toContain('DIRECT');
+		expect(container.textContent).toContain('BATCH');
 		expect(container.textContent).toContain('COMPLETED');
 		expect(container.textContent).toContain('RUNNING');
 		expect(container.textContent).toContain('100,000');
 		expect(container.textContent).toContain('4/4 tasks finished');
 		expect(container.textContent).toContain('50%');
 
-		// Job ID and configuration metadata stay hidden until the row is expanded
+		// Job ID, server, and status message stay hidden until the row is expanded
 		expect(container.textContent).not.toContain('job-12345678-abcd-efgh');
-		expect(container.textContent).not.toContain('shieldhit');
-		expect(container.textContent).not.toContain('DIRECT');
+		expect(container.textContent).not.toContain('Yaptide');
+		expect(container.textContent).not.toContain('Finished successfully');
 
 		// Full Job ID, configuration metadata, and status message appear after expanding the first row
 		const expandButtons = container.querySelectorAll<HTMLButtonElement>(
@@ -346,7 +352,7 @@ describe('SimulationListView', () => {
 
 		const bodyRow = container.querySelector('tbody tr');
 		const cells = bodyRow?.querySelectorAll('td');
-		const durationCell = cells?.[5];
+		const durationCell = cells?.[7];
 
 		expect(durationCell?.textContent).toBe('—');
 
@@ -468,6 +474,22 @@ describe('SimulationListView', () => {
 			'Proton Bragg Peak',
 			'Alpha Canceled'
 		]);
+
+		// Simulator: asc (Geant4 before SHIELD-HIT12A) then desc
+		clickHeader('Simulator');
+		expect(getRenderedTitles()[0]).toBe('Alpha Canceled');
+		clickHeader('Simulator');
+		expect(getRenderedTitles()[2]).toBe('Alpha Canceled');
+
+		// Platform: all 3 are DIRECT here, verify clicking header activates sort cleanly
+		clickHeader('Platform');
+		const platformTh = Array.from(container.querySelectorAll('thead th')).find(th =>
+			th.textContent?.includes('Platform')
+		);
+
+		expect(platformTh?.getAttribute('aria-sort')).toBe('ascending');
+		clickHeader('Platform');
+		expect(platformTh?.getAttribute('aria-sort')).toBe('descending');
 
 		// Status: asc (CANCELED before COMPLETED) then desc
 		clickHeader('Status');
@@ -601,6 +623,40 @@ describe('SimulationListView', () => {
 			'Canceled Local Geant4'
 		]);
 
+		// Filter by Simulator pill
+		const clickGroupPill = (groupLabel: string, pillPrefix: string) => {
+			const group = container.querySelector(`[aria-label="${groupLabel}"]`);
+			const chip = Array.from(group?.querySelectorAll('[role="button"]') ?? []).find(el =>
+				el.textContent?.startsWith(pillPrefix)
+			) as HTMLElement | undefined;
+
+			expect(chip).toBeDefined();
+			act(() => chip?.click());
+		};
+
+		clickGroupPill('Filter by simulator', 'SHIELD-HIT12A');
+		expect(getRenderedTitles()).toEqual(['Proton Bragg Peak']);
+
+		clickGroupPill('Filter by simulator', 'Geant4');
+		expect(getRenderedTitles()).toEqual(['Geant4 Carbon Beam', 'Canceled Local Geant4']);
+
+		// Combine with Platform pill
+		clickGroupPill('Filter by platform', 'BATCH');
+		expect(getRenderedTitles()).toEqual(['Geant4 Carbon Beam']);
+
+		// Reset all filters
+		const resetBtn = Array.from(container.querySelectorAll('button')).find(
+			b => b.textContent === 'Reset'
+		);
+
+		expect(resetBtn).toBeDefined();
+		act(() => resetBtn?.click());
+		expect(getRenderedTitles()).toEqual([
+			'Proton Bragg Peak',
+			'Geant4 Carbon Beam',
+			'Canceled Local Geant4'
+		]);
+
 		// Expanding advanced Filters reveals date/time, duration, and size range inputs
 		const filtersBtn = Array.from(container.querySelectorAll('button')).find(b =>
 			b.textContent?.startsWith('Filters')
@@ -668,7 +724,7 @@ describe('filterSimulations', () => {
 		canceledSim
 	];
 
-	test('counts statuses accurately across all categories', () => {
+	test('counts statuses, simulators, and platforms accurately across all categories', () => {
 		expect(countByStatusFilter(allSims)).toEqual({
 			all: 6,
 			running: 2,
@@ -677,6 +733,36 @@ describe('filterSimulations', () => {
 			failed: 1,
 			canceled: 1
 		});
+
+		expect(countBySimulatorFilter(allSims)).toEqual({
+			all: 6,
+			shieldhit: 3,
+			fluka: 1,
+			geant4: 2
+		});
+
+		expect(countByPlatformFilter(allSims)).toEqual({
+			all: 6,
+			DIRECT: 3,
+			BATCH: 3
+		});
+	});
+
+	test('filters by simulator and platform', () => {
+		expect(
+			filterSimulations(allSims, {
+				...INITIAL_SIMULATION_FILTERS,
+				simulator: 'fluka'
+			}).map(s => s.jobId)
+		).toEqual([failedSim.jobId]);
+
+		expect(
+			filterSimulations(allSims, {
+				...INITIAL_SIMULATION_FILTERS,
+				simulator: 'shieldhit',
+				platform: 'BATCH'
+			}).map(s => s.jobId)
+		).toEqual([pendingSim.jobId, mergingSim.jobId]);
 	});
 
 	test('filters by start date, end time, duration with units, size, and search', () => {

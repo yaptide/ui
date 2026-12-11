@@ -3,7 +3,8 @@ import { formatDate } from 'date-fns/format';
 import { JobStatusData, StatusState, TaskTime } from '../../../../types/ResponseTypes';
 import { taskTotals } from '../../../../util/taskTotals';
 
-export type SimulationSortColumn = 'title' | 'status' | 'primaries' | 'startTime' | 'duration';
+export type SimulationSortColumn =
+	'title' | 'simulator' | 'platform' | 'status' | 'primaries' | 'startTime' | 'duration';
 export type SortDirection = 'asc' | 'desc';
 
 export type SimulationStatusFilter =
@@ -13,6 +14,8 @@ export type DurationFilterUnit = 's' | 'min' | 'h';
 
 export interface SimulationListFilterState {
 	status: SimulationStatusFilter;
+	simulator: string;
+	platform: string;
 	search: string;
 	startFrom: string;
 	startTo: string;
@@ -27,6 +30,8 @@ export interface SimulationListFilterState {
 
 export const INITIAL_SIMULATION_FILTERS: SimulationListFilterState = {
 	status: 'all',
+	simulator: 'all',
+	platform: 'all',
 	search: '',
 	startFrom: '',
 	startTo: '',
@@ -47,11 +52,51 @@ export const DURATION_UNIT_MS: Record<DurationFilterUnit, number> = {
 
 export const DEFAULT_SORT_DIRECTION: Record<SimulationSortColumn, SortDirection> = {
 	title: 'asc',
+	simulator: 'asc',
+	platform: 'asc',
 	status: 'asc',
 	primaries: 'desc',
 	startTime: 'desc',
 	duration: 'desc'
 };
+
+const KNOWN_SIMULATOR_LABELS: Record<string, string> = {
+	'shieldhit': 'SHIELD-HIT12A',
+	'shield-hit12a': 'SHIELD-HIT12A',
+	'fluka': 'Fluka',
+	'geant4': 'Geant4',
+	'topas': 'TOPAS'
+};
+
+export function normalizeSimulatorKey(simType?: string): string | undefined {
+	const trimmed = simType?.trim();
+
+	if (!trimmed) return undefined;
+
+	const lower = trimmed.toLowerCase();
+
+	if (lower === 'shield-hit12a') return 'shieldhit';
+
+	return lower;
+}
+
+export function formatSimulatorLabel(simType?: string): string | undefined {
+	const trimmed = simType?.trim();
+
+	if (!trimmed) return undefined;
+
+	const lower = trimmed.toLowerCase();
+
+	return KNOWN_SIMULATOR_LABELS[lower] ?? trimmed;
+}
+
+export function normalizePlatformKey(platform?: string): string | undefined {
+	const trimmed = platform?.trim();
+
+	if (!trimmed) return undefined;
+
+	return trimmed.toUpperCase();
+}
 
 export const METADATA_LABELS: Record<string, string> = {
 	simType: 'Simulator',
@@ -126,6 +171,20 @@ function compareOptionalNumbers(
 	return direction === 'asc' ? a - b : b - a;
 }
 
+function compareOptionalStrings(
+	a: string | undefined,
+	b: string | undefined,
+	direction: SortDirection
+): number {
+	if (a === undefined && b === undefined) return 0;
+	if (a === undefined) return 1;
+	if (b === undefined) return -1;
+
+	const cmp = a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+
+	return direction === 'asc' ? cmp : -cmp;
+}
+
 function getEffectiveState(simulation: JobStatusData): StatusState {
 	return (simulation.localData ? StatusState.LOCAL : simulation.jobState) ?? StatusState.UNKNOWN;
 }
@@ -142,6 +201,8 @@ export function sortSimulations(
 		return {
 			simulation,
 			title: simulation.title || 'Untitled simulation',
+			simulator: formatSimulatorLabel(simulation.metadata?.simType),
+			platform: normalizePlatformKey(simulation.metadata?.platform),
 			status: effectiveState,
 			totals: column === 'primaries' ? taskTotals(simulation) : undefined,
 			startMs: column === 'startTime' ? parseTimestampMs(simulation.startTime) : undefined,
@@ -167,6 +228,12 @@ export function sortSimulations(
 
 				return direction === 'asc' ? cmp : -cmp;
 			}
+
+			case 'simulator':
+				return compareOptionalStrings(a.simulator, b.simulator, direction);
+
+			case 'platform':
+				return compareOptionalStrings(a.platform, b.platform, direction);
 
 			case 'status': {
 				const cmp = a.status.localeCompare(b.status);
@@ -282,6 +349,43 @@ export function countByStatusFilter(
 	return counts;
 }
 
+export function countBySimulatorFilter(simulations: JobStatusData[]): Record<string, number> {
+	const counts: Record<string, number> = {
+		all: simulations.length,
+		shieldhit: 0,
+		fluka: 0,
+		geant4: 0
+	};
+
+	for (const simulation of simulations) {
+		const key = normalizeSimulatorKey(simulation.metadata?.simType);
+
+		if (key) {
+			counts[key] = (counts[key] ?? 0) + 1;
+		}
+	}
+
+	return counts;
+}
+
+export function countByPlatformFilter(simulations: JobStatusData[]): Record<string, number> {
+	const counts: Record<string, number> = {
+		all: simulations.length,
+		DIRECT: 0,
+		BATCH: 0
+	};
+
+	for (const simulation of simulations) {
+		const key = normalizePlatformKey(simulation.metadata?.platform);
+
+		if (key) {
+			counts[key] = (counts[key] ?? 0) + 1;
+		}
+	}
+
+	return counts;
+}
+
 export function countActiveRangeFilters(filters: SimulationListFilterState): number {
 	let count = 0;
 
@@ -296,6 +400,8 @@ export function countActiveRangeFilters(filters: SimulationListFilterState): num
 export function hasAnyActiveFilter(filters: SimulationListFilterState): boolean {
 	return (
 		filters.status !== 'all' ||
+		filters.simulator !== 'all' ||
+		filters.platform !== 'all' ||
 		filters.search.trim() !== '' ||
 		countActiveRangeFilters(filters) > 0
 	);
@@ -326,6 +432,18 @@ export function filterSimulations(
 
 	return simulations.filter(simulation => {
 		if (!matchesStatusFilter(simulation, filters.status)) return false;
+
+		if (filters.simulator !== 'all') {
+			const simKey = normalizeSimulatorKey(simulation.metadata?.simType);
+
+			if (simKey !== filters.simulator) return false;
+		}
+
+		if (filters.platform !== 'all') {
+			const platformKey = normalizePlatformKey(simulation.metadata?.platform);
+
+			if (platformKey !== filters.platform) return false;
+		}
 
 		if (searchQuery) {
 			const title = (simulation.title || 'Untitled simulation').toLowerCase();
