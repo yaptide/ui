@@ -26,9 +26,13 @@ class SetValueCommand extends Command {
 		this.newValue = newValue;
 
 		if (attributeName === 'name') {
-			if (implementsUniqueChildrenNames(object.parent)) {
-				this.newValue = object.parent.uniqueNameForChild(object, this.newValue);
-			}
+			// find the nearest container above the object to keep names unique
+			let container = object.parent;
+
+			while (container && !implementsUniqueChildrenNames(container))
+				container = container.parent;
+
+			if (container) this.newValue = container.uniqueNameForChild(object, this.newValue);
 		}
 	}
 
