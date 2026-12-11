@@ -161,6 +161,11 @@ export interface CaptureErrorOptions {
 	attributes?: TelemetryAttributes;
 	/** false for errors nothing in the application caught */
 	handled?: boolean;
+	/**
+	 * The message can contain names or values from the user's project (e.g. a converter error
+	 * naming a filter). It is kept whole in the local buffer; reports get it without those values.
+	 */
+	projectData?: boolean;
 }
 
 export function captureError(error: unknown, options: CaptureErrorOptions = {}) {
@@ -175,7 +180,8 @@ export function captureError(error: unknown, options: CaptureErrorOptions = {}) 
 		area: options.area ?? 'app',
 		level: options.level ?? 'error',
 		attributes: options.attributes && scrubValue(options.attributes),
-		handled: options.handled ?? true
+		handled: options.handled ?? true,
+		projectData: options.projectData
 	};
 
 	diagnostics.push({
@@ -302,9 +308,11 @@ export function measure<T>(name: string, fn: () => T, attributes?: TelemetryAttr
 	return result;
 }
 
+export type TimerOutcome = 'ok' | 'error' | 'cancelled';
+
 export interface Timer {
 	/** Ends the measurement once; later calls do nothing. Returns the duration in milliseconds. */
-	end: (outcome?: 'ok' | 'error', attributes?: TelemetryAttributes) => number | undefined;
+	end: (outcome?: TimerOutcome, attributes?: TelemetryAttributes) => number | undefined;
 }
 
 /** Like `measure`, for work that starts and ends in different places (e.g. worker messages). */

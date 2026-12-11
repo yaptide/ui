@@ -6,6 +6,7 @@
  * - https://github.com/lkwinta
  */
 
+import { captureError, measure, startTimer, Timer } from '../observability';
 import { JobUnknownStatus, StatusState } from '../types/ResponseTypes';
 import {
 	Geant4WorkerMessage,
@@ -23,6 +24,7 @@ export default class Geant4Worker {
 	private startTime: number = Date.now();
 	private endTime: number | null = null;
 	private simulatedPrimaries: number = 0;
+	private simulationTimer: Timer | undefined;
 
 	// To make possible to await calls to this class until
 	// worker returns the message, we add a unique index to each worker call,
@@ -135,6 +137,14 @@ export default class Geant4Worker {
 						console.error('Error details:', error);
 					}
 
+					captureError(message.data ?? new Error('Geant4 worker reported an error'), {
+						area: 'geant4',
+						attributes: {
+							stage: this.state === StatusState.RUNNING ? 'simulation' : 'setup'
+						}
+					});
+					this.simulationTimer?.end('error', { primaries: this.simulatedPrimaries });
+
 					this.endTime = Date.now();
 					this.state = StatusState.FAILED;
 
@@ -147,14 +157,34 @@ export default class Geant4Worker {
 			this.resolvePromiseIfExists(event.data);
 		};
 
-		return this.makePromise<void>({ type: Geant4WorkerMessageType.INIT_WASM_MODULE }).then(
-			() => {
-				this.isInitialized = true;
+		// e.g. the worker script failed to load; such errors never reach onmessage
+		this.worker.onerror = event => {
+			// reported here, so it does not reach the window's handler as a second error
+			event.preventDefault();
+
+			const error = new Error(event.message || 'Geant4 worker failed');
+			captureError(error, {
+				area: 'geant4',
+				attributes: { stage: this.isInitialized ? 'worker' : 'worker_start' }
+			});
+
+			// a worker that failed to start will not answer, so nothing waits for it forever;
+			// after start an uncaught error does not stop the worker, which may still finish
+			if (!this.isInitialized) {
+				Object.values(this.resolvers).forEach(({ reject }) => reject(error));
+				this.resolvers = {};
 			}
-		);
+		};
+
+		return measure('geant4.wasm_init', () =>
+			this.makePromise<void>({ type: Geant4WorkerMessageType.INIT_WASM_MODULE })
+		).then(() => {
+			this.isInitialized = true;
+		});
 	}
 
 	cancel() {
+		this.simulationTimer?.end('cancelled', { primaries: this.simulatedPrimaries });
 		this.markSafeForTermination();
 		this.state = StatusState.CANCELED;
 	}
@@ -180,11 +210,13 @@ export default class Geant4Worker {
 			console.error('Deps already loaded');
 		}
 
-		return this.makePromise<void>({ type: Geant4WorkerMessageType.INIT_DATA_FILES }).then(
-			() => {
-				this.depsLoaded = true;
-			}
-		);
+		return measure(
+			'geant4.datasets_load',
+			() => this.makePromise<void>({ type: Geant4WorkerMessageType.INIT_DATA_FILES }),
+			{ mode: 'full' }
+		).then(() => {
+			this.depsLoaded = true;
+		});
 	}
 
 	async loadDepsLazy() {
@@ -196,11 +228,13 @@ export default class Geant4Worker {
 			console.error('Deps already loaded');
 		}
 
-		return this.makePromise<void>({ type: Geant4WorkerMessageType.INIT_LAZY_FILES }).then(
-			() => {
-				this.depsLoaded = true;
-			}
-		);
+		return measure(
+			'geant4.datasets_load',
+			() => this.makePromise<void>({ type: Geant4WorkerMessageType.INIT_LAZY_FILES }),
+			{ mode: 'lazy' }
+		).then(() => {
+			this.depsLoaded = true;
+		});
 	}
 
 	async includeFile(name: string, data: string) {
@@ -224,11 +258,17 @@ export default class Geant4Worker {
 		this.state = StatusState.RUNNING;
 		this.startTime = Date.now();
 
-		this.makePromise<number>({ type: Geant4WorkerMessageType.SIMULATION }).then(result => {
-			this.state = StatusState.COMPLETED;
-			this.endTime = Date.now();
-			console.log('Simulation completed', result);
-		});
+		this.simulationTimer = startTimer('geant4.simulation');
+
+		this.makePromise<number>({ type: Geant4WorkerMessageType.SIMULATION })
+			.then(result => {
+				this.state = StatusState.COMPLETED;
+				this.endTime = Date.now();
+				this.simulationTimer?.end('ok', { primaries: this.simulatedPrimaries });
+				console.log('Simulation completed', result);
+			})
+			// the error was already reported when the worker sent it
+			.catch(() => this.simulationTimer?.end('error'));
 	}
 
 	async fetchResultsFile(name: string) {
