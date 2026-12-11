@@ -67,6 +67,106 @@ const DURATION_UNITS: Array<{ value: DurationFilterUnit; label: string }> = [
 	{ value: 'h', label: 'hr' }
 ];
 
+function FilterPill({
+	label,
+	count,
+	active,
+	accent,
+	showDot = false,
+	onClick
+}: {
+	label: string;
+	count: number;
+	active: boolean;
+	accent: string;
+	showDot?: boolean;
+	onClick: () => void;
+}) {
+	const theme = useTheme();
+
+	return (
+		<Chip
+			size='small'
+			clickable
+			aria-pressed={active}
+			onClick={onClick}
+			label={
+				<Box
+					sx={{
+						display: 'inline-flex',
+						alignItems: 'center',
+						gap: 0.6
+					}}>
+					{showDot && (
+						<Box
+							component='span'
+							sx={{
+								width: 7,
+								height: 7,
+								borderRadius: '50%',
+								backgroundColor: accent,
+								flexShrink: 0
+							}}
+						/>
+					)}
+					<span>{label}</span>
+					<Box
+						component='span'
+						sx={{
+							px: 0.55,
+							py: 0.05,
+							borderRadius: 10,
+							fontSize: '0.67rem',
+							fontWeight: 600,
+							fontVariantNumeric: 'tabular-nums',
+							backgroundColor: active
+								? alpha(accent, 0.2)
+								: theme.palette.mode === 'dark'
+									? 'rgba(255, 255, 255, 0.08)'
+									: 'rgba(0, 0, 0, 0.06)',
+							color: active ? accent : theme.palette.text.secondary
+						}}>
+						{count}
+					</Box>
+				</Box>
+			}
+			sx={{
+				'height': 26,
+				'fontWeight': active ? 600 : 500,
+				'fontSize': '0.76rem',
+				'borderRadius': 1.5,
+				'border': 1,
+				'borderColor': active ? alpha(accent, 0.6) : theme.palette.divider,
+				'backgroundColor': active ? alpha(accent, 0.12) : 'transparent',
+				'color': active ? theme.palette.text.primary : 'text.secondary',
+				'&:hover': {
+					backgroundColor: active ? alpha(accent, 0.18) : theme.palette.action.hover
+				}
+			}}
+		/>
+	);
+}
+
+function FilterRowLabel({ children }: { children: string }) {
+	const theme = useTheme();
+
+	return (
+		<Typography
+			variant='caption'
+			sx={{
+				minWidth: 74,
+				flexShrink: 0,
+				fontWeight: 700,
+				fontSize: '0.68rem',
+				textTransform: 'uppercase',
+				letterSpacing: '0.05em',
+				color: theme.palette.text.secondary
+			}}>
+			{children}
+		</Typography>
+	);
+}
+
 function FilterSectionCard({
 	icon,
 	title,
@@ -285,218 +385,146 @@ export function SimulationListFilters({
 				borderColor: theme.palette.divider,
 				overflow: 'hidden'
 			}}>
-			{/* Primary Row: Status Pills + Search + Range Filters Toggle */}
+			{/* Primary Quick Filters: Status, Simulator, Platform (clean vertical spacing, no dividers) */}
 			<Box
 				sx={{
 					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'space-between',
-					flexWrap: 'wrap',
+					flexDirection: 'column',
 					gap: 1,
 					px: 1.5,
-					py: 1
+					py: 1.25
 				}}>
-				{/* Status filter pills */}
+				{/* Row 1: Status Pills + Search + Range Filters Toggle */}
 				<Box
-					role='group'
-					aria-label='Filter by status'
 					sx={{
 						display: 'flex',
 						alignItems: 'center',
+						justifyContent: 'space-between',
 						flexWrap: 'wrap',
-						gap: 0.75
+						gap: 1
 					}}>
-					{STATUS_OPTIONS.map(option => {
-						const active = filters.status === option.id;
-						const count = statusCounts[option.id] ?? 0;
-						const accent = option.getColor(theme);
-
-						return (
-							<Chip
+					<Box
+						role='group'
+						aria-label='Filter by status'
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							flexWrap: 'wrap',
+							gap: 0.7
+						}}>
+						<FilterRowLabel>Status</FilterRowLabel>
+						{STATUS_OPTIONS.map(option => (
+							<FilterPill
 								key={option.id}
-								size='small'
-								clickable
-								aria-pressed={active}
+								label={option.label}
+								count={statusCounts[option.id] ?? 0}
+								active={filters.status === option.id}
+								accent={option.getColor(theme)}
+								showDot={option.id !== 'all'}
 								onClick={() => handleStatusClick(option.id)}
-								label={
-									<Box
-										sx={{
-											display: 'inline-flex',
-											alignItems: 'center',
-											gap: 0.65
-										}}>
-										{option.id !== 'all' && (
-											<Box
-												component='span'
+							/>
+						))}
+					</Box>
+
+					{/* Right controls: search, advanced filter toggle, reset */}
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							flexWrap: 'wrap',
+							gap: 0.75,
+							ml: 'auto'
+						}}>
+						<TextField
+							size='small'
+							value={filters.search}
+							onChange={e => update({ search: e.target.value })}
+							placeholder='Search title or ID…'
+							slotProps={{
+								htmlInput: { 'aria-label': 'Search simulations' },
+								input: {
+									startAdornment: (
+										<InputAdornment position='start'>
+											<SearchIcon
 												sx={{
-													width: 7,
-													height: 7,
-													borderRadius: '50%',
-													backgroundColor: accent,
-													flexShrink: 0
+													fontSize: 16,
+													color: theme.palette.text.secondary
 												}}
 											/>
-										)}
-										<span>{option.label}</span>
-										<Box
-											component='span'
-											sx={{
-												px: 0.6,
-												py: 0.05,
-												borderRadius: 10,
-												fontSize: '0.68rem',
-												fontWeight: 600,
-												fontVariantNumeric: 'tabular-nums',
-												backgroundColor: active
-													? alpha(accent, 0.2)
-													: theme.palette.mode === 'dark'
-														? 'rgba(255, 255, 255, 0.08)'
-														: 'rgba(0, 0, 0, 0.06)',
-												color: active
-													? accent
-													: theme.palette.text.secondary
-											}}>
-											{count}
-										</Box>
-									</Box>
+										</InputAdornment>
+									),
+									endAdornment: filters.search ? (
+										<InputAdornment position='end'>
+											<IconButton
+												size='small'
+												aria-label='Clear search'
+												onClick={() => update({ search: '' })}
+												sx={{ p: 0.25 }}>
+												<CloseIcon sx={{ fontSize: 14 }} />
+											</IconButton>
+										</InputAdornment>
+									) : undefined
 								}
-								sx={{
-									'height': 28,
-									'fontWeight': active ? 600 : 500,
-									'fontSize': '0.78rem',
-									'borderRadius': 1.5,
-									'border': 1,
-									'borderColor': active
-										? alpha(accent, 0.6)
-										: theme.palette.divider,
-									'backgroundColor': active ? alpha(accent, 0.12) : 'transparent',
-									'color': active ? theme.palette.text.primary : 'text.secondary',
-									'&:hover': {
-										backgroundColor: active
-											? alpha(accent, 0.18)
-											: theme.palette.action.hover
-									}
-								}}
-							/>
-						);
-					})}
-				</Box>
+							}}
+							sx={{
+								'width': { xs: '100%', sm: 185 },
+								'& .MuiInputBase-input': {
+									fontSize: '0.8rem',
+									py: 0.55
+								}
+							}}
+						/>
 
-				{/* Right controls: search, advanced filter toggle, reset */}
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						flexWrap: 'wrap',
-						gap: 0.75,
-						ml: 'auto'
-					}}>
-					<TextField
-						size='small'
-						value={filters.search}
-						onChange={e => update({ search: e.target.value })}
-						placeholder='Search title or ID…'
-						slotProps={{
-							htmlInput: { 'aria-label': 'Search simulations' },
-							input: {
-								startAdornment: (
-									<InputAdornment position='start'>
-										<SearchIcon
-											sx={{
-												fontSize: 16,
-												color: theme.palette.text.secondary
-											}}
-										/>
-									</InputAdornment>
-								),
-								endAdornment: filters.search ? (
-									<InputAdornment position='end'>
-										<IconButton
-											size='small'
-											aria-label='Clear search'
-											onClick={() => update({ search: '' })}
-											sx={{ p: 0.25 }}>
-											<CloseIcon sx={{ fontSize: 14 }} />
-										</IconButton>
-									</InputAdornment>
-								) : undefined
-							}
-						}}
-						sx={{
-							'width': { xs: '100%', sm: 185 },
-							'& .MuiInputBase-input': {
-								fontSize: '0.8rem',
-								py: 0.55
-							}
-						}}
-					/>
-
-					<Button
-						size='small'
-						variant={activeRangeCount > 0 ? 'contained' : 'outlined'}
-						color={showAdvanced || activeRangeCount > 0 ? 'primary' : 'inherit'}
-						startIcon={<TuneIcon sx={{ fontSize: 16 }} />}
-						aria-expanded={showAdvanced}
-						onClick={() => setShowAdvanced(prev => !prev)}
-						sx={{
-							height: 30,
-							px: 1.25,
-							textTransform: 'none',
-							fontWeight: 600,
-							fontSize: '0.78rem',
-							borderColor:
-								!showAdvanced && activeRangeCount === 0
-									? theme.palette.divider
-									: undefined,
-							color:
-								!showAdvanced && activeRangeCount === 0
-									? theme.palette.text.secondary
-									: undefined,
-							backgroundColor:
-								showAdvanced && activeRangeCount === 0
-									? alpha(theme.palette.primary.main, 0.08)
-									: undefined
-						}}>
-						Filters{activeRangeCount > 0 ? ` (${activeRangeCount})` : ''}
-					</Button>
-
-					{anyActive && (
 						<Button
 							size='small'
-							variant='text'
-							color='inherit'
-							onClick={() => onChange(INITIAL_SIMULATION_FILTERS)}
+							variant={activeRangeCount > 0 ? 'contained' : 'outlined'}
+							color={showAdvanced || activeRangeCount > 0 ? 'primary' : 'inherit'}
+							startIcon={<TuneIcon sx={{ fontSize: 16 }} />}
+							aria-expanded={showAdvanced}
+							onClick={() => setShowAdvanced(prev => !prev)}
 							sx={{
 								height: 30,
-								minWidth: 'auto',
-								px: 1,
+								px: 1.25,
 								textTransform: 'none',
-								fontSize: '0.76rem',
-								color: theme.palette.text.secondary
+								fontWeight: 600,
+								fontSize: '0.78rem',
+								borderColor:
+									!showAdvanced && activeRangeCount === 0
+										? theme.palette.divider
+										: undefined,
+								color:
+									!showAdvanced && activeRangeCount === 0
+										? theme.palette.text.secondary
+										: undefined,
+								backgroundColor:
+									showAdvanced && activeRangeCount === 0
+										? alpha(theme.palette.primary.main, 0.08)
+										: undefined
 							}}>
-							Reset
+							Filters{activeRangeCount > 0 ? ` (${activeRangeCount})` : ''}
 						</Button>
-					)}
-				</Box>
-			</Box>
 
-			{/* Secondary Row: Simulator & Platform filter pills */}
-			<Box
-				sx={{
-					display: 'flex',
-					alignItems: 'center',
-					flexWrap: 'wrap',
-					gap: 1.5,
-					px: 1.5,
-					py: 0.75,
-					borderTop: 1,
-					borderColor: alpha(theme.palette.divider, 0.7),
-					backgroundColor:
-						theme.palette.mode === 'dark'
-							? 'rgba(255, 255, 255, 0.015)'
-							: 'rgba(0, 0, 0, 0.012)'
-				}}>
-				{/* Simulator pills */}
+						{anyActive && (
+							<Button
+								size='small'
+								variant='text'
+								color='inherit'
+								onClick={() => onChange(INITIAL_SIMULATION_FILTERS)}
+								sx={{
+									height: 30,
+									minWidth: 'auto',
+									px: 1,
+									textTransform: 'none',
+									fontSize: '0.76rem',
+									color: theme.palette.text.secondary
+								}}>
+								Reset
+							</Button>
+						)}
+					</Box>
+				</Box>
+
+				{/* Row 2: Simulator Pills */}
 				<Box
 					role='group'
 					aria-label='Filter by simulator'
@@ -504,90 +532,22 @@ export function SimulationListFilters({
 						display: 'flex',
 						alignItems: 'center',
 						flexWrap: 'wrap',
-						gap: 0.65
+						gap: 0.7
 					}}>
-					<Typography
-						variant='caption'
-						sx={{
-							fontWeight: 700,
-							fontSize: '0.68rem',
-							textTransform: 'uppercase',
-							letterSpacing: '0.05em',
-							color: theme.palette.text.secondary,
-							mr: 0.25
-						}}>
-						Simulator
-					</Typography>
-					{simulatorOptions.map(option => {
-						const active = filters.simulator === option.id;
-						const accent = theme.palette.primary.main;
-
-						return (
-							<Chip
-								key={option.id}
-								size='small'
-								clickable
-								aria-pressed={active}
-								onClick={() => handleSimulatorClick(option.id)}
-								label={
-									<Box
-										sx={{
-											display: 'inline-flex',
-											alignItems: 'center',
-											gap: 0.55
-										}}>
-										<span>{option.label}</span>
-										<Box
-											component='span'
-											sx={{
-												px: 0.55,
-												py: 0.05,
-												borderRadius: 10,
-												fontSize: '0.66rem',
-												fontWeight: 600,
-												fontVariantNumeric: 'tabular-nums',
-												backgroundColor: active
-													? alpha(accent, 0.2)
-													: theme.palette.mode === 'dark'
-														? 'rgba(255, 255, 255, 0.08)'
-														: 'rgba(0, 0, 0, 0.06)',
-												color: active
-													? accent
-													: theme.palette.text.secondary
-											}}>
-											{option.count}
-										</Box>
-									</Box>
-								}
-								sx={{
-									'height': 25,
-									'fontWeight': active ? 600 : 500,
-									'fontSize': '0.75rem',
-									'borderRadius': 1.5,
-									'border': 1,
-									'borderColor': active
-										? alpha(accent, 0.6)
-										: theme.palette.divider,
-									'backgroundColor': active ? alpha(accent, 0.12) : 'transparent',
-									'color': active ? theme.palette.text.primary : 'text.secondary',
-									'&:hover': {
-										backgroundColor: active
-											? alpha(accent, 0.18)
-											: theme.palette.action.hover
-									}
-								}}
-							/>
-						);
-					})}
+					<FilterRowLabel>Simulator</FilterRowLabel>
+					{simulatorOptions.map(option => (
+						<FilterPill
+							key={option.id}
+							label={option.label}
+							count={option.count}
+							active={filters.simulator === option.id}
+							accent={theme.palette.primary.main}
+							onClick={() => handleSimulatorClick(option.id)}
+						/>
+					))}
 				</Box>
 
-				<Divider
-					orientation='vertical'
-					flexItem
-					sx={{ display: { xs: 'none', sm: 'block' }, my: 0.25 }}
-				/>
-
-				{/* Platform pills */}
+				{/* Row 3: Platform Pills */}
 				<Box
 					role='group'
 					aria-label='Filter by platform'
@@ -595,81 +555,19 @@ export function SimulationListFilters({
 						display: 'flex',
 						alignItems: 'center',
 						flexWrap: 'wrap',
-						gap: 0.65
+						gap: 0.7
 					}}>
-					<Typography
-						variant='caption'
-						sx={{
-							fontWeight: 700,
-							fontSize: '0.68rem',
-							textTransform: 'uppercase',
-							letterSpacing: '0.05em',
-							color: theme.palette.text.secondary,
-							mr: 0.25
-						}}>
-						Platform
-					</Typography>
-					{platformOptions.map(option => {
-						const active = filters.platform === option.id;
-						const accent = theme.palette.secondary.main;
-
-						return (
-							<Chip
-								key={option.id}
-								size='small'
-								clickable
-								aria-pressed={active}
-								onClick={() => handlePlatformClick(option.id)}
-								label={
-									<Box
-										sx={{
-											display: 'inline-flex',
-											alignItems: 'center',
-											gap: 0.55
-										}}>
-										<span>{option.label}</span>
-										<Box
-											component='span'
-											sx={{
-												px: 0.55,
-												py: 0.05,
-												borderRadius: 10,
-												fontSize: '0.66rem',
-												fontWeight: 600,
-												fontVariantNumeric: 'tabular-nums',
-												backgroundColor: active
-													? alpha(accent, 0.2)
-													: theme.palette.mode === 'dark'
-														? 'rgba(255, 255, 255, 0.08)'
-														: 'rgba(0, 0, 0, 0.06)',
-												color: active
-													? accent
-													: theme.palette.text.secondary
-											}}>
-											{option.count}
-										</Box>
-									</Box>
-								}
-								sx={{
-									'height': 25,
-									'fontWeight': active ? 600 : 500,
-									'fontSize': '0.75rem',
-									'borderRadius': 1.5,
-									'border': 1,
-									'borderColor': active
-										? alpha(accent, 0.6)
-										: theme.palette.divider,
-									'backgroundColor': active ? alpha(accent, 0.12) : 'transparent',
-									'color': active ? theme.palette.text.primary : 'text.secondary',
-									'&:hover': {
-										backgroundColor: active
-											? alpha(accent, 0.18)
-											: theme.palette.action.hover
-									}
-								}}
-							/>
-						);
-					})}
+					<FilterRowLabel>Platform</FilterRowLabel>
+					{platformOptions.map(option => (
+						<FilterPill
+							key={option.id}
+							label={option.label}
+							count={option.count}
+							active={filters.platform === option.id}
+							accent={theme.palette.secondary.main}
+							onClick={() => handlePlatformClick(option.id)}
+						/>
+					))}
 				</Box>
 			</Box>
 
