@@ -57,6 +57,8 @@
 		"identify": "node ./src/util/identify/identify.js > ./src/util/identify/deployInfo.json",
 		"build-python": "node buildPython.js",
 		"fix-web-dev": "node scripts/fixDeploy.mjs",
+		"screenshots": "node scripts/screenshotTour.mjs",
+		"screenshots:headless": "node scripts/screenshotTour.mjs --headless",
 		"prepare": "husky",
 		"setup": "npm run identify && npm run build-python skip",
 		"eject": "react-scripts eject",

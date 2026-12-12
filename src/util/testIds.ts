@@ -52,6 +52,7 @@ export const testIds = {
 	simulatorPopover: 'simulator-controls-popover',
 	simulatorOption: (simulator: string) => `simulator-option-${kebab(simulator)}`,
 	inputEditorGenerate: 'input-editor-generate',
+	inputEditorDetectionError: 'input-editor-detection-error',
 	inputFileEditor: (fileName: string, scope: string, index?: number) => {
 		const key = INPUT_FILE_DOMAIN_KEYS[fileName];
 
@@ -67,5 +68,8 @@ export const testIds = {
 
 		return `input-file-editor-${kebab(scope)}-${key ?? `file-${index}`}`;
 	},
+	editorSidebarTab: (name: string) => `editor-sidebar-tab-${kebab(name)}`,
+	editorSidebarAccordion: (name: string) => `editor-sidebar-accordion-${kebab(name)}`,
+	resultsEstimatorTab: (index: number) => `results-estimator-tab-${index}`,
 	projectTitleButton: 'project-title-button'
 } as const;
