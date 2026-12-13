@@ -32,35 +32,11 @@ export const _orderedShInputFilesNames = [
 	'sobp.dat'
 ] as const;
 
-export const _defaultShInputFiles = {
-	'geo.dat': '',
-	'beam.dat': '',
-	'detect.dat': '',
-	'mat.dat': ''
-} as const;
-
 export const _orderedTopasInputFilesNames = ['info.json', 'topas_config.txt'] as const;
-
-export const _defaultTopasInputFiles = {
-	'topas_config.txt': ''
-} as const;
 
 export const _orderedFlukaInputFilesNames = ['info.json', 'fl_sim.inp'] as const;
 
-export const _defaultFlukaInputFiles = {
-	'fl_sim.inp': ''
-} as const;
-
-export const _defaultGeant4Files = {
-	'geometry.gdml': '',
-	'run.mac': ''
-} as const;
-
 export const _orderedGeant4InputFilesNames = ['info.json', 'geometry.gdml', 'run.mac'] as const;
-
-export function isKnownInputFile(name: string): name is ShInputFilesNames {
-	return _orderedShInputFilesNames.includes(name as ShInputFilesNames);
-}
 
 export type ShInputFilesNames = (typeof _orderedShInputFilesNames)[number];
 export type TopasInputFilesNames = (typeof _orderedTopasInputFilesNames)[number];
@@ -199,43 +175,54 @@ export type TaskUnknownStatus = {
 
 /* ------------------------------------ */
 // Types defining all possible types of job status data
+/**
+ * Totals over the tasks of a simulation, sent by the server instead of the full task list.
+ */
+export type JobTasksSummary = {
+	ntasks: number;
+	// keys go through the snake_case to camelCase conversion; single-word task states are unchanged
+	taskStates: Record<string, number>;
+	requestedPrimaries: number;
+	simulatedPrimaries: number;
+};
+
 type JobStatusType<T extends StatusState, U extends Object> = TypeIdentifiedByKey<
 	'jobState',
 	T,
-	U & YaptideResponse
+	U & YaptideResponse & { jobTasksSummary?: JobTasksSummary }
 >;
 
 export type JobStatusCompleted = JobStatusType<
 	StatusState.COMPLETED,
 	{
-		jobTasksStatus: Array<TaskUnknownStatus>;
+		jobTasksStatus?: Array<TaskUnknownStatus>;
 	}
 >;
 
 export type JobStatusCanceled = JobStatusType<
 	StatusState.CANCELED,
 	{
-		jobTasksStatus: Array<TaskUnknownStatus>;
+		jobTasksStatus?: Array<TaskUnknownStatus>;
 	}
 >;
 
 export type JobStatusMergingQueued = JobStatusType<
 	StatusState.MERGING_QUEUED,
 	{
-		jobTasksStatus: Array<TaskUnknownStatus>;
+		jobTasksStatus?: Array<TaskUnknownStatus>;
 	}
 >;
 
 export type JobStatusMergingRunning = JobStatusType<
 	StatusState.MERGING_RUNNING,
 	{
-		jobTasksStatus: Array<TaskUnknownStatus>;
+		jobTasksStatus?: Array<TaskUnknownStatus>;
 	}
 >;
 
 export type JobStatusRunning = JobStatusType<
 	StatusState.RUNNING,
-	{ jobTasksStatus: Array<TaskUnknownStatus> }
+	{ jobTasksStatus?: Array<TaskUnknownStatus> }
 >;
 
 export type JobStatusPending = JobStatusType<StatusState.PENDING, {}>;
@@ -267,6 +254,7 @@ export type JobUnknownStatus = {
 		| StatusState.CANCELED;
 	message?: string;
 	jobTasksStatus?: Array<TaskUnknownStatus>;
+	jobTasksSummary?: JobTasksSummary;
 };
 
 type ResponseJobRequestFailure = Omit<

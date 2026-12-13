@@ -6,13 +6,16 @@ import { useLoader } from '../../../../services/LoaderService';
 import { useRemoteWorkerSimulation } from '../../../../services/RemoteWorkerSimulationContextProvider';
 import { titleToKebabCase } from '../../../../ThreeEditor/components/Dialog/CustomDialog';
 import { YaptideEditor } from '../../../../ThreeEditor/js/YaptideEditor';
+import { JobLogs } from '../../../../types/RequestTypes';
 import { JobStatusData, SimulationInputFiles, StatusState } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
+
+const NO_LOGS_MESSAGE = 'No log files are available for this simulation';
 
 interface SimulationCardHelpersProps {
 	loadResults: ((jobId: string | null) => void) | undefined;
 	setDisableLoadJson: React.Dispatch<React.SetStateAction<boolean>>;
-	showInputFiles: ((inputFiles?: SimulationInputFiles | undefined) => void) | undefined;
+	showInputFiles: ((inputFiles?: SimulationInputFiles, title?: string) => void) | undefined;
 	simulationStatus: JobStatusData;
 	yaptideEditor: YaptideEditor | undefined;
 }
@@ -64,14 +67,32 @@ const SimulationCardHelpers = ({
 	const onClickInputFiles = async () => {
 		const inputFiles = await getJobInputs(simulationStatus);
 
-		showInputFiles?.call(null, inputFiles?.input.inputFiles);
+		showInputFiles?.call(null, inputFiles?.input.inputFiles, simulationStatus.title);
 	};
 
 	const onClickShowError = async (simulation: JobStatusData<StatusState.FAILED>) => {
 		const errorWindow = window.open();
 
-		const logfile = await getJobLogs(simulation);
-		const logfiles = Object.entries(logfile?.logfiles ?? {}).map(([key, value]) => {
+		const closeWithError = (message: string) => {
+			errorWindow?.close();
+			enqueueSnackbar(message, { variant: 'error' });
+		};
+
+		let logfile: JobLogs | undefined;
+
+		try {
+			logfile = await getJobLogs(simulation);
+		} catch (error) {
+			const logsNotFound = error instanceof Response && error.status === 404;
+
+			return closeWithError(logsNotFound ? NO_LOGS_MESSAGE : 'Could not load the log files');
+		}
+
+		const logfileEntries = Object.entries(logfile?.logfiles ?? {});
+
+		if (logfileEntries.length === 0) return closeWithError(NO_LOGS_MESSAGE);
+
+		const logfiles = logfileEntries.map(([key, value]) => {
 			return `<details><summary><h2 style="display: inline;">${key}</h2></summary><pre>${value}</pre></details>`;
 		});
 

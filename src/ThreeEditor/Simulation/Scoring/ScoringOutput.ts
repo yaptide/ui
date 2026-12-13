@@ -42,7 +42,6 @@ export abstract class ScoringOutput
 
 	protected _detector?: string;
 
-	//TODO: Issue#320
 	protected _trace: [boolean, string | null];
 
 	quantityContainer: QuantityContainer;
@@ -66,10 +65,6 @@ export abstract class ScoringOutput
 			: null;
 	}
 
-	getTakenDetector(): string | null {
-		return this._detector ?? null;
-	}
-
 	get detector(): Detector | null {
 		if (!this._detector) return null;
 
@@ -80,7 +75,8 @@ export abstract class ScoringOutput
 		this._detector = detector?.uuid;
 		this.geometry =
 			detector?.geometry.clone().translate(...detector.position.toArray()) ?? null;
-		this.signals.objectSelected.dispatch(this);
+
+		if (this.editor.selected === this) this.signals.objectSelected.dispatch(this);
 	}
 
 	get scoringType(): SCORING_TYPE_ENUM {
@@ -140,9 +136,9 @@ export abstract class ScoringOutput
 		return {
 			...super.toSerialized(),
 			quantities: this.quantityContainer.toSerialized(),
-			detectorUuid: this._detector,
+			detectorUuid: this.detector?.uuid,
 			trace: this._trace[0],
-			...(this.trace[1] && { traceFilter: this.trace[1] })
+			...(this.traceFilter && { traceFilter: this.traceFilter.uuid })
 		};
 	}
 

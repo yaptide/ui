@@ -34,10 +34,11 @@ export const createCommandButtonProps = (
 	editor: YaptideEditor,
 	data: CommandButtonTuple[]
 ): CommandButtonProps[] => {
-	return data.map(([label, command, disabled]) => ({
+	return data.map(([label, command, disabled, tooltip]) => ({
 		label,
 		onClick: () => (command ? editor.execute(command()) : undefined),
-		disabled
+		disabled,
+		tooltip
 	}));
 };
 
@@ -172,7 +173,7 @@ export const getAddElementButtonProps = (editor: YaptideEditor): GroupedCommandB
 		// @ts-ignore
 		case SimulatorType.SHIELDHIT:
 			filtersTuple.push([
-				'Custom filter',
+				'Custom Filter',
 				() => {
 					return commandFactory.createAddCommand<'filter', ScoringFilter>(
 						'filter',
@@ -185,7 +186,7 @@ export const getAddElementButtonProps = (editor: YaptideEditor): GroupedCommandB
 		case SimulatorType.FLUKA:
 		case SimulatorType.COMMON:
 			filtersTuple.push([
-				'Particle filter',
+				'Particle Filter',
 				() => {
 					return commandFactory.createAddCommand<'filter', ScoringFilter>(
 						'filter',
@@ -198,7 +199,7 @@ export const getAddElementButtonProps = (editor: YaptideEditor): GroupedCommandB
 			break;
 		case SimulatorType.GEANT4:
 			filtersTuple.push([
-				'New filter',
+				'Filter',
 				() => {
 					return commandFactory.createAddCommand<'filter', ScoringFilter>(
 						'filter',
@@ -210,6 +211,13 @@ export const getAddElementButtonProps = (editor: YaptideEditor): GroupedCommandB
 
 			break;
 	}
+
+	const { selected } = editor;
+	const quantityTarget = isOutput(selected)
+		? selected
+		: isScoringQuantity(selected)
+			? selected.getParentOutput()
+			: undefined;
 
 	const outputsTuple: CommandButtonTuple[] = [
 		[
@@ -224,28 +232,33 @@ export const getAddElementButtonProps = (editor: YaptideEditor): GroupedCommandB
 		],
 		[
 			'Quantity',
-			() => {
-				return commandFactory.createAddCommand(
-					'quantity',
-					new ScoringQuantity(editor),
-					isScoringQuantity(editor.selected)
-						? editor.selected.parent?.parent
-						: editor.selected
-				);
-			},
-			!isOutput(editor.selected) && !isScoringQuantity(editor.selected)
+			quantityTarget &&
+				(() => {
+					return commandFactory.createAddCommand<
+						'quantity',
+						ScoringQuantity,
+						'quantities'
+					>('quantity', new ScoringQuantity(editor), quantityTarget);
+				}),
+			!quantityTarget,
+			quantityTarget
+				? `Add a quantity to "${quantityTarget.name || 'the selected output'}"`
+				: 'Select an output to add a quantity to it'
 		]
 	];
 
 	const isNested = editor.contextManager.currentSimulator === SimulatorType.GEANT4;
+	const hasSpecialComponents = editor.contextManager.currentSimulator === SimulatorType.SHIELDHIT;
 
 	return {
 		'Figures': isNested
 			? createCommandButtonProps(editor, nestedFiguresTuple)
 			: createCommandButtonProps(editor, cfgFiguresTuple),
-		'Zones': createCommandButtonProps(editor, zonesTuple),
+		'Zones': isNested ? [] : createCommandButtonProps(editor, zonesTuple),
 		'Detectors': createCommandButtonProps(editor, detectorsTuple),
-		'Special Components': createCommandButtonProps(editor, specialComponentsTuple),
+		'Special Components': hasSpecialComponents
+			? createCommandButtonProps(editor, specialComponentsTuple)
+			: [],
 		'Filters': createCommandButtonProps(editor, filtersTuple),
 		'Outputs': createCommandButtonProps(editor, outputsTuple)
 	};
@@ -256,9 +269,16 @@ export type CommandButtonProps = {
 	label: string;
 	onClick: () => void;
 	disabled?: boolean;
+	tooltip?: string;
+	/** Optional stable id used for E2E selectors (`data-testid`). */
+	name?: string;
 };
-type CommandButtonTuple =
-	[string, (() => Command) | undefined] | [string, (() => Command) | undefined, boolean];
+type CommandButtonTuple = [
+	label: string,
+	command: (() => Command) | undefined,
+	disabled?: boolean,
+	tooltip?: string
+];
 
 type ManagerName = 'Figures' | 'Zones' | 'Detectors' | 'Special Components' | 'Filters' | 'Outputs';
 

@@ -4,6 +4,15 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { UIDiv, UIPanel } from '../libs/ui.js';
 import { Viewport } from './Viewport.js';
+import {
+	canvasToBlob,
+	clampExportSize,
+	ExportImageError,
+	getMaxExportSide,
+	MAX_EXPORT_AREA,
+	MAX_EXPORT_SIDE,
+	resolveActiveViewportName
+} from './ViewportExport';
 
 // Part of code from https://github.com/mrdoob/three.js/blob/r131/editor/js/Viewport.js, file was split to add multiple viewports
 
@@ -303,10 +312,13 @@ function ViewManager(editor) {
 
 	// signals
 
-	signals.editorCleared.add(() => {
+	const resetViews = () => {
 		views.forEach(view => view.reset());
 		render();
-	});
+	};
+
+	signals.editorCleared.add(resetViews);
+	signals.viewportsReset.add(resetViews);
 
 	signals.rendererUpdated.add(() => {
 		scene.traverse(function (child) {
@@ -636,6 +648,82 @@ function ViewManager(editor) {
 		}
 
 		render();
+	};
+
+	// viewport access & image export
+
+	this.getActiveViewportName = () => resolveActiveViewportName(currentLayout);
+
+	/**
+	 * Exports a single viewport as an image (MVP: opaque PNG, native 1x resolution).
+	 * @param {string} [name] viewport name or 'active'
+	 * @param {import('./ViewportExport').ExportImageOptions} [options]
+	 * @returns {Promise<import('./ViewportExport').ExportImageResult>}
+	 */
+	this.exportViewImage = async (name = 'active', options = {}) => {
+		const resolvedName = name === 'active' ? this.getActiveViewportName() : name;
+		const targetViewport = viewportMap[resolvedName];
+
+		if (!targetViewport) {
+			throw new ExportImageError('unknown-view', `Unknown viewport: "${resolvedName}".`);
+		}
+
+		if (!renderer) {
+			throw new ExportImageError('renderer-missing', 'The renderer is not ready yet.');
+		}
+
+		const width = targetViewport.canvas.width;
+		const height = targetViewport.canvas.height;
+
+		const gl = renderer.getContext();
+		const maxTextureSize = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : MAX_EXPORT_SIDE;
+		const maxSide = getMaxExportSide(maxTextureSize);
+		const exportSize = clampExportSize(width, height, maxSide);
+
+		// The MVP cannot render at a scaled buffer size, so an oversized viewport is a hard error
+		if (exportSize.width !== width || exportSize.height !== height) {
+			throw new ExportImageError(
+				'canvas-limit',
+				`The viewport (${width}x${height}px) is too large to export at full resolution. ` +
+					`The maximum supported size is ${maxSide}px per side and ${MAX_EXPORT_AREA}px in total.`
+			);
+		}
+
+		const outputCanvas = document.createElement('canvas');
+		outputCanvas.width = width;
+		outputCanvas.height = height;
+
+		const outputContext = outputCanvas.getContext('2d');
+
+		if (!outputContext) {
+			throw new ExportImageError(
+				'encode-failed',
+				'Could not create a 2D context for the export.'
+			);
+		}
+
+		// `geometryOnly` exports just the simulation geometry: on top of hiding the grid, selection
+		// box and editor helpers it also drops everything in `sceneHelpers` (the beam, the world-zone
+		// boundary and the plane/camera/light helpers).
+		const geometryOnly = options.geometryOnly ?? false;
+
+		targetViewport.drawInto(outputContext, width, height, renderer, {
+			skipViewHelpers: true,
+			skipSceneHelpers: geometryOnly,
+			hideGrid: options.hideGrid ?? true,
+			hideSelectionBox: options.hideHelpers ?? true,
+			hideEditorHelpers: options.hideHelpers ?? true
+		});
+
+		const format = options.format ?? 'image/png';
+		const blob = await canvasToBlob(outputCanvas, format);
+
+		return {
+			blob,
+			width,
+			height,
+			viewName: resolvedName
+		};
 	};
 
 	return {

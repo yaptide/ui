@@ -1,6 +1,30 @@
 import { Builder, By, until, WebDriver } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
 
+/*
+ * DISABLED TEST.
+ *
+ * `TopasConverter` is skipped (`xtest` below) because TOPAS is not supported in the
+ * current version of the application — see `src/types/RequestTypes.ts` where the
+ * `TOPAS` simulator is commented out. There is therefore no TOPAS flow in the UI to
+ * drive end-to-end.
+ *
+ * The selectors in this file describe the UI that existed BEFORE commit 89e5439d
+ * ("move examples to left side drawer", #1782), i.e. examples were loaded from the
+ * "Open Project" dialog (`Menu Open` -> "Examples" tab -> `#Examples list` ->
+ * "Load example button"). Since #1782 examples live in the left drawer
+ * (`ExamplePanel`) and the anchors used below no longer exist.
+ *
+ * Keep this file skipped. When TOPAS support returns, rewrite the flow to the
+ * current UI and migrate every selector to `byTestId()` / `src/util/testIds.ts`,
+ * instead of relying on ARIA or DOM structure.
+ */
+const inputFileText = async (driver: WebDriver, name: string) =>
+	driver.executeScript<string>(
+		'const tile = arguments[0].cmTile ?? arguments[0].cmView; return (tile.root ?? tile.rootView).view.state.doc.toString();',
+		await driver.findElement(By.xpath(`//*[@aria-label = '${name} text field']`))
+	);
+
 describe('TopasConverter', () => {
 	let driver: WebDriver;
 
@@ -186,9 +210,7 @@ describe('TopasConverter', () => {
 		//wait until the text has appeared in the first text field
 		await driver.wait(
 			until.elementTextMatches(
-				driver.findElement(
-					By.xpath("//textarea[@aria-label = 'topas_config.txt text field']")
-				),
+				driver.findElement(By.xpath("//*[@aria-label = 'topas_config.txt text field']")),
 				/\S/
 			),
 			10_000
@@ -196,9 +218,7 @@ describe('TopasConverter', () => {
 
 		//find the text field with config file and check if it is not empty
 
-		const configText = await driver
-			.findElement(By.xpath("//textarea[@aria-label = 'topas_config.txt text field']"))
-			.getText();
+		const configText = await inputFileText(driver, 'topas_config.txt');
 		expect(configText).not.toBe('');
 	}, 50_000);
 });
