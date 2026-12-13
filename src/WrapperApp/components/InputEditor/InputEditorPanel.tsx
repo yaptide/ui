@@ -219,7 +219,11 @@ export default function InputEditorPanel() {
 					<Typography
 						color='error'
 						variant='body2'
-						sx={{ textAlign: 'center', marginTop: theme.spacing(1) }}>
+						sx={{
+							color: 'error.light',
+							textAlign: 'center',
+							marginTop: theme.spacing(1)
+						}}>
 						{detectionError}
 					</Typography>
 				)}

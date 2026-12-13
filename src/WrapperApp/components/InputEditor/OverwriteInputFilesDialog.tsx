@@ -54,6 +54,7 @@ export function OverwriteInputFilesDialog({
 			<Button
 				onClick={cancel}
 				color='secondary'
+				sx={{ color: 'secondary.light' }}
 				autoFocus>
 				Cancel
 			</Button>

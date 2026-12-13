@@ -47,16 +47,16 @@ function DatasetCurrentStatus(props: { status: DatasetStatus }) {
 			: '';
 
 	const idleIcon = status.cached ? (
-		<StorageIcon color='primary' />
+		<StorageIcon sx={{ color: 'primary.light' }} />
 	) : (
 		<CloudDownloadIcon color='disabled' />
 	);
 
 	const datasetStatusIcon: Map<DatasetDownloadStatus, JSX.Element> = new Map([
 		[DatasetDownloadStatus.IDLE, idleIcon],
-		[DatasetDownloadStatus.DOWNLOADING, <CloudDownloadIcon color='primary' />],
-		[DatasetDownloadStatus.PROCESSING, <CachedIcon color='warning' />],
-		[DatasetDownloadStatus.DONE, <CheckIcon color='primary' />]
+		[DatasetDownloadStatus.DOWNLOADING, <CloudDownloadIcon sx={{ color: 'primary.light' }} />],
+		[DatasetDownloadStatus.PROCESSING, <CachedIcon sx={{ color: 'warning.light' }} />],
+		[DatasetDownloadStatus.DONE, <CheckIcon sx={{ color: 'primary.light' }} />]
 	]);
 
 	const datasetProgressBar: Map<DatasetDownloadStatus, JSX.Element> = new Map([
