@@ -457,11 +457,9 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 	}
 
 	private compareString(s1: string, s2: string, descending = true): number {
-		if (descending) {
-			return s1 <= s2 ? (s1 === s2 ? 0 : -1) : 1;
-		}
+		if (s1 === s2) return 0;
 
-		return s1 >= s2 ? (s1 === s2 ? 0 : -1) : 1;
+		return descending ? (s1 > s2 ? -1 : 1) : s1 < s2 ? -1 : 1;
 	}
 
 	private getSortedWorkersEntries(

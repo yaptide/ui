@@ -27,6 +27,10 @@ import ResultsPanel from './components/Results/ResultsPanel';
 import { Geant4DatasetsType } from './components/Simulation/Geant4DatasetDownload';
 import { RunSimulationFunctionType } from './components/Simulation/RunSimulationForm';
 import RunSimulationPanel from './components/Simulation/RunSimulationPanel';
+import {
+	DEFAULT_SIMULATION_QUERY_STATE,
+	SimulationListQueryState
+} from './components/Simulation/SimulationList/SimulationListHelpers';
 import SimulationPanel from './components/Simulation/SimulationPanel';
 import { SimulationViewMode } from './components/Simulation/SimulationViewSwitcher';
 import { useRunGeant4LocalWorkerSimulation } from './UseRunGeant4LocalWorkerSimulation';
@@ -86,6 +90,9 @@ function WrapperApp() {
 
 	const [simulationPanelViewMode, setSimulationPanelViewMode] =
 		useState<SimulationViewMode>('grid');
+
+	const [simulationPanelQueryState, setSimulationPanelQueryState] =
+		useState<SimulationListQueryState>(DEFAULT_SIMULATION_QUERY_STATE);
 
 	useEffect(() => {
 		setSimulationPanelPresentedSimulationsSource(
@@ -293,6 +300,8 @@ function WrapperApp() {
 						setSource={setSimulationPanelPresentedSimulationsSource}
 						viewMode={simulationPanelViewMode}
 						setViewMode={setSimulationPanelViewMode}
+						queryState={simulationPanelQueryState}
+						setQueryState={setSimulationPanelQueryState}
 					/>
 				</TabPanel>
 

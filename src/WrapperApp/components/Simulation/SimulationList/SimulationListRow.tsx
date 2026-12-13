@@ -33,7 +33,13 @@ import { taskTotals } from '../../../../util/taskTotals';
 import { millisecondsToTimeString } from '../../../../util/time';
 import { needsProgressBar, simulationProgress } from '../SimulationCard/SimulationCardContent';
 import SimulationCardHelpers from '../SimulationCard/SimulationCardHelpers';
-import { computeDurationMs, formatDateTimeSafe, formatNumber } from './SimulationListHelpers';
+import {
+	computeDurationMs,
+	formatDateTimeSafe,
+	formatNumber,
+	formatSimulatorLabel,
+	normalizePlatformKey
+} from './SimulationListHelpers';
 import { SimulationListRowDetails } from './SimulationListRowDetails';
 
 export interface SimulationListRowProps {
@@ -80,6 +86,8 @@ export function SimulationListRow({
 		? StatusState.LOCAL
 		: simulationStatus.jobState;
 	const highlightColor = statusColor(effectiveState);
+	const simulatorLabel = formatSimulatorLabel(simulationStatus.metadata?.simType);
+	const platformLabel = normalizePlatformKey(simulationStatus.metadata?.platform);
 	const totals = taskTotals(simulationStatus);
 	const progressPercent = simulationProgress(totals);
 	const showProgress = needsProgressBar(simulationStatus.jobState) && totals !== undefined;
@@ -210,6 +218,43 @@ export function SimulationListRow({
 							{simulationStatus.title || 'Untitled simulation'}
 						</Typography>
 					</Tooltip>
+				</TableCell>
+
+				{/* Simulator */}
+				<TableCell>
+					<Typography
+						variant='body2'
+						color={simulatorLabel ? 'text.primary' : 'text.secondary'}
+						sx={{
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+							whiteSpace: 'nowrap'
+						}}>
+						{simulatorLabel ?? '—'}
+					</Typography>
+				</TableCell>
+
+				{/* Platform */}
+				<TableCell>
+					{platformLabel ? (
+						<Chip
+							variant='outlined'
+							size='small'
+							label={platformLabel}
+							sx={{
+								height: 22,
+								fontSize: '0.7rem',
+								fontWeight: 600,
+								letterSpacing: '0.02em'
+							}}
+						/>
+					) : (
+						<Typography
+							variant='caption'
+							color='text.secondary'>
+							—
+						</Typography>
+					)}
 				</TableCell>
 
 				{/* Status */}
@@ -415,7 +460,7 @@ export function SimulationListRow({
 			{/* Expandable Details Row */}
 			<TableRow>
 				<TableCell
-					colSpan={7}
+					colSpan={9}
 					sx={{
 						p: 0,
 						borderBottom: expanded ? undefined : 'none',

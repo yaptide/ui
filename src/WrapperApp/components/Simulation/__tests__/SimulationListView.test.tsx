@@ -2,9 +2,14 @@ import { act, ReactNode } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 
 import { OrderBy, OrderType } from '../../../../types/RequestTypes';
-import { JobStatusData, StatusState } from '../../../../types/ResponseTypes';
+import { JobStatusData, StatusState, ValidStatusStates } from '../../../../types/ResponseTypes';
 import { PaginatedSimulationCardGrid } from '../SimulationCardGrid';
-import { computeDurationMs } from '../SimulationList/SimulationListHelpers';
+import { SimulationListFilters } from '../SimulationList/SimulationListFilters';
+import {
+	computeDurationMs,
+	formatSimulatorLabel,
+	STATUS_FILTER_TO_STATES
+} from '../SimulationList/SimulationListHelpers';
 import { SimulationListView } from '../SimulationList/SimulationListView';
 import { SimulationViewSwitcher } from '../SimulationViewSwitcher';
 
@@ -203,16 +208,20 @@ describe('SimulationListView', () => {
 
 		expect(container.textContent).toContain('Proton Bragg Peak');
 		expect(container.textContent).toContain('Geant4 Carbon Beam');
+		expect(container.textContent).toContain('SHIELD-HIT12A');
+		expect(container.textContent).toContain('Geant4');
+		expect(container.textContent).toContain('DIRECT');
+		expect(container.textContent).toContain('BATCH');
 		expect(container.textContent).toContain('COMPLETED');
 		expect(container.textContent).toContain('RUNNING');
 		expect(container.textContent).toContain('100,000');
 		expect(container.textContent).toContain('4/4 tasks finished');
 		expect(container.textContent).toContain('50%');
 
-		// Job ID and configuration metadata stay hidden until the row is expanded
+		// Job ID, server, and status message stay hidden until the row is expanded
 		expect(container.textContent).not.toContain('job-12345678-abcd-efgh');
-		expect(container.textContent).not.toContain('shieldhit');
-		expect(container.textContent).not.toContain('DIRECT');
+		expect(container.textContent).not.toContain('Yaptide');
+		expect(container.textContent).not.toContain('Finished successfully');
 
 		// Full Job ID, configuration metadata, and status message appear after expanding the first row
 		const expandButtons = container.querySelectorAll<HTMLButtonElement>(
@@ -340,7 +349,7 @@ describe('SimulationListView', () => {
 
 		const bodyRow = container.querySelector('tbody tr');
 		const cells = bodyRow?.querySelectorAll('td');
-		const durationCell = cells?.[5];
+		const durationCell = cells?.[7];
 
 		expect(durationCell?.textContent).toBe('—');
 
@@ -374,6 +383,185 @@ describe('SimulationListView', () => {
 		expect(headerStyle.paddingRight).toBe('0px');
 		expect(bodyStyle.paddingLeft).toBe('4px');
 		expect(bodyStyle.paddingRight).toBe('0px');
+	});
+
+	test('Started header drives server orderBy and orderType via onOrderChange', () => {
+		const onOrderChange = jest.fn();
+
+		renderNode(
+			root,
+			<SimulationListView
+				simulations={[completedSimulation, runningSimulation]}
+				orderBy={OrderBy.START_TIME}
+				orderType={OrderType.DESCEND}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		const getStartedButton = () =>
+			Array.from(container.querySelectorAll('thead th span[role="button"]')).find(el =>
+				el.textContent?.includes('Started')
+			) as HTMLElement | undefined;
+
+		const startedTh = Array.from(container.querySelectorAll('thead th')).find(th =>
+			th.textContent?.includes('Started')
+		);
+
+		expect(startedTh?.getAttribute('aria-sort')).toBe('descending');
+
+		// Clicking active Started (DESCEND) toggles to ASCEND
+		act(() => getStartedButton()?.click());
+		expect(onOrderChange).toHaveBeenCalledWith(OrderType.ASCEND, OrderBy.START_TIME);
+
+		// When sorted by END_TIME in footer, Started header is inactive and clicking switches back to START_TIME DESCEND
+		onOrderChange.mockClear();
+		renderNode(
+			root,
+			<SimulationListView
+				simulations={[completedSimulation, runningSimulation]}
+				orderBy={OrderBy.END_TIME}
+				orderType={OrderType.ASCEND}
+				onOrderChange={onOrderChange}
+			/>
+		);
+
+		expect(startedTh?.getAttribute('aria-sort')).toBeNull();
+		act(() => getStartedButton()?.click());
+		expect(onOrderChange).toHaveBeenCalledWith(OrderType.DESCEND, OrderBy.START_TIME);
+	});
+
+	test('shows empty filtered state and calls onResetFilter when active filter returns no rows', () => {
+		const onResetFilter = jest.fn();
+
+		renderNode(
+			root,
+			<SimulationListView
+				simulations={[]}
+				hasActiveFilter
+				onResetFilter={onResetFilter}
+			/>
+		);
+
+		expect(container.textContent).toContain('No simulations match the current filter');
+
+		const resetBtn = Array.from(container.querySelectorAll('button')).find(
+			b => b.textContent === 'Show all simulations'
+		);
+
+		expect(resetBtn).toBeDefined();
+		act(() => resetBtn?.click());
+		expect(onResetFilter).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('SimulationListFilters', () => {
+	let container: HTMLDivElement;
+	let root: Root;
+
+	beforeAll(() => {
+		(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+	});
+
+	beforeEach(() => {
+		container = document.createElement('div');
+		document.body.appendChild(container);
+		root = createRoot(container);
+	});
+
+	afterEach(() => {
+		act(() => root.unmount());
+		container.remove();
+	});
+
+	test('renders status pills without per-page counts, toggles status, and displays backend total range', () => {
+		const onStatusFilterChange = jest.fn();
+
+		renderNode(
+			root,
+			<SimulationListFilters
+				statusFilter='all'
+				onStatusFilterChange={onStatusFilterChange}
+				totalCount={27}
+				displayedCount={10}
+				pageIdx={2}
+				pageSize={10}
+			/>
+		);
+
+		expect(container.textContent).toContain('Showing 11–20 of 27 simulations');
+
+		const group = container.querySelector('[aria-label="Filter by status"]');
+		const pills = Array.from(group?.querySelectorAll('[role="button"]') ?? []) as HTMLElement[];
+
+		// Pill labels do not include misleading current-page count badges
+		expect(pills.map(p => p.textContent)).toEqual([
+			'All',
+			'Running',
+			'Pending',
+			'Finished',
+			'Failed',
+			'Canceled'
+		]);
+
+		act(() => pills[4].click());
+		expect(onStatusFilterChange).toHaveBeenCalledWith('failed');
+
+		// Clicking already-active status pill toggles back to 'all'
+		onStatusFilterChange.mockClear();
+		renderNode(
+			root,
+			<SimulationListFilters
+				statusFilter='failed'
+				onStatusFilterChange={onStatusFilterChange}
+				totalCount={3}
+				displayedCount={3}
+				pageIdx={1}
+				pageSize={10}
+			/>
+		);
+
+		expect(container.textContent).toContain('3 simulations');
+
+		const activeFailedPill = Array.from(
+			container.querySelectorAll('[aria-label="Filter by status"] [role="button"]')
+		).find(el => el.textContent === 'Failed') as HTMLElement | undefined;
+
+		act(() => activeFailedPill?.click());
+		expect(onStatusFilterChange).toHaveBeenCalledWith('all');
+
+		// Reset button calls onStatusFilterChange('all')
+		onStatusFilterChange.mockClear();
+		const resetBtn = Array.from(container.querySelectorAll('button')).find(
+			b => b.textContent === 'Reset'
+		);
+
+		expect(resetBtn).toBeDefined();
+		act(() => resetBtn?.click());
+		expect(onStatusFilterChange).toHaveBeenCalledWith('all');
+	});
+});
+
+describe('SimulationListHelpers mappings', () => {
+	test('maps status filters to backend StatusState arrays', () => {
+		expect(STATUS_FILTER_TO_STATES.all).toEqual(ValidStatusStates);
+		expect(STATUS_FILTER_TO_STATES.running).toEqual([
+			StatusState.RUNNING,
+			StatusState.MERGING_QUEUED,
+			StatusState.MERGING_RUNNING
+		]);
+		expect(STATUS_FILTER_TO_STATES.pending).toEqual([StatusState.PENDING]);
+		expect(STATUS_FILTER_TO_STATES.finished).toEqual([StatusState.COMPLETED]);
+		expect(STATUS_FILTER_TO_STATES.failed).toEqual([StatusState.FAILED]);
+		expect(STATUS_FILTER_TO_STATES.canceled).toEqual([StatusState.CANCELED]);
+	});
+
+	test('formats simulator labels from SimulatorType without hardcoding unsupported simulators', () => {
+		expect(formatSimulatorLabel('shieldhit')).toBe('SHIELD-HIT12A');
+		expect(formatSimulatorLabel('fluka')).toBe('Fluka');
+		expect(formatSimulatorLabel('Geant4')).toBe('Geant4');
+		expect(formatSimulatorLabel('custom_sim')).toBe('custom_sim');
+		expect(formatSimulatorLabel('')).toBeUndefined();
+		expect(formatSimulatorLabel(undefined)).toBeUndefined();
 	});
 });
 

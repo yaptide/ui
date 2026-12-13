@@ -1,5 +1,5 @@
 import { Box, Button, Divider, Fade, Modal, useTheme } from '@mui/material';
-import { useState } from 'react';
+import { Dispatch, SetStateAction, useState } from 'react';
 
 import { useAuth } from '../../../services/AuthService';
 import { useInputFiles } from '../../../services/InputFilesContextProvider';
@@ -10,6 +10,7 @@ import { SimulationInputFiles } from '../../../types/ResponseTypes';
 import { InputFilesEditor } from '../InputEditor/InputFilesEditor';
 import { inputFilesZipName, saveInputFilesAsZip } from '../InputEditor/saveInputFiles';
 import { InputFiles } from '../InputEditor/simulatorDetection';
+import { SimulationListQueryState } from './SimulationList/SimulationListHelpers';
 import { Geant4LocalWorkerSimulationsGrid } from './SimulationsGrid/Geant4LocalWorkerSimulationsGrid';
 import { useIsBackendAlive } from './SimulationsGrid/hooks/useBackendAliveEffect';
 import { RemoteWorkerSimulationsGrid } from './SimulationsGrid/RemoteWorkerSimulationsGrid';
@@ -22,6 +23,8 @@ interface SimulationPanelProps {
 	setSource: (source: SimulationFetchSource) => void;
 	viewMode: SimulationViewMode;
 	setViewMode: (viewMode: SimulationViewMode) => void;
+	queryState: SimulationListQueryState;
+	setQueryState: Dispatch<SetStateAction<SimulationListQueryState>>;
 }
 
 export default function SimulationPanel({
@@ -30,7 +33,9 @@ export default function SimulationPanel({
 	source,
 	setSource,
 	viewMode,
-	setViewMode
+	setViewMode,
+	queryState,
+	setQueryState
 }: SimulationPanelProps) {
 	const theme = useTheme();
 	const { yaptideEditor } = useStore();
@@ -186,6 +191,8 @@ export default function SimulationPanel({
 						yaptideEditor?.contextManager.currentSimulator || SimulatorType.COMMON
 					}
 					viewMode={viewMode}
+					queryState={queryState}
+					setQueryState={setQueryState}
 				/>
 			) : (
 				<Geant4LocalWorkerSimulationsGrid
@@ -195,6 +202,8 @@ export default function SimulationPanel({
 					setShowInputFilesEditor={setShowInputFilesEditor}
 					simulator={SimulatorType.GEANT4}
 					viewMode={viewMode}
+					queryState={queryState}
+					setQueryState={setQueryState}
 				/>
 			)}
 		</Box>
