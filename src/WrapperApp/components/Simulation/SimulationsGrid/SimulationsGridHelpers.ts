@@ -10,18 +10,27 @@ import {
 	StatusState
 } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
+import {
+	DEFAULT_SIMULATION_QUERY_STATE,
+	SimulationListQueryState,
+	SimulationStatusFilter,
+	STATUS_FILTER_TO_STATES
+} from '../SimulationList/SimulationListHelpers';
 import { PageNavigationProps, PageParamProps } from '../SimulationPanelBar';
 import {
 	PageState,
 	SimulationConfig,
 	SimulationHandlers,
+	SimulationsFilterBarProps,
 	SimulationState
 } from './SimulationsGridTypes';
 
 const SimulationsGridHelpers = (
 	config: SimulationConfig,
 	handlers: SimulationHandlers,
-	state: SimulationState
+	state: SimulationState,
+	externalQueryState?: SimulationListQueryState,
+	setExternalQueryState?: React.Dispatch<React.SetStateAction<SimulationListQueryState>>
 ) => {
 	const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 	const currentJobId = useRef<string>('');
@@ -41,22 +50,42 @@ const SimulationsGridHelpers = (
 		setShowInputFilesEditor
 	} = state;
 
+	const [localQueryState, setLocalQueryState] = useState<SimulationListQueryState>(
+		DEFAULT_SIMULATION_QUERY_STATE
+	);
+	const queryState = externalQueryState ?? localQueryState;
+	const setQueryState = setExternalQueryState ?? setLocalQueryState;
+	const { statusFilter, orderType, orderBy, pageSize } = queryState;
+
 	const [pageIdx, setPageIdx] = useState(1);
 	const [pageCount, setPageCount] = useState(1);
-	const [orderType, setOrderType] = useState<OrderType>(OrderType.DESCEND);
-	const [orderBy, setOrderBy] = useState<OrderBy>(OrderBy.START_TIME);
-	const [pageSize, setPageSize] = useState(10);
+	const [simulationsCount, setSimulationsCount] = useState<number | undefined>(undefined);
 
 	const updateSimulationInfo = useCallback(
 		() =>
 			getPageContents(pageIdx, pageSize, orderType, orderBy, statusStates)
 				.then(results => {
-					const { simulations, pageCount } = results;
+					const { simulations, pageCount, simulationsCount } = results;
 					setSimulationInfo([...simulations]);
 					setPageCount(pageCount);
+					setSimulationsCount(simulationsCount);
+
+					if (simulations.length === 0) {
+						setSimulationsStatusData([]);
+					}
 				})
 				.catch(),
-		[getPageContents, orderType, orderBy, pageIdx, pageSize, setSimulationInfo, setPageCount]
+		[
+			getPageContents,
+			orderType,
+			orderBy,
+			pageIdx,
+			pageSize,
+			statusStates,
+			setSimulationInfo,
+			setPageCount,
+			setSimulationsStatusData
+		]
 	);
 
 	const handleBeforeCacheWrite = useCallback(
@@ -163,19 +192,25 @@ const SimulationsGridHelpers = (
 			newPageIdx: number = pageIdx,
 			newPageSize: number = pageSize,
 			newOrderType: OrderType = orderType,
-			newOrderBy: OrderBy = orderBy
+			newOrderBy: OrderBy = orderBy,
+			newStatusStates: StatusState[] = statusStates
 		) =>
 			getPageContents(
 				newPageIdx,
 				newPageSize,
 				newOrderType,
 				newOrderBy,
-				statusStates,
+				newStatusStates,
 				controller.signal
 			)
-				.then(({ simulations, pageCount }) => {
+				.then(({ simulations, pageCount, simulationsCount }) => {
 					setSimulationInfo([...simulations]);
 					setPageCount(pageCount);
+					setSimulationsCount(simulationsCount);
+
+					if (simulations.length === 0) {
+						setSimulationsStatusData([]);
+					}
 				})
 				.catch(e => console.error(e)),
 		[
@@ -183,29 +218,38 @@ const SimulationsGridHelpers = (
 			pageSize,
 			orderType,
 			orderBy,
+			statusStates,
 			getPageContents,
 			controller.signal,
-			setSimulationInfo
+			setSimulationInfo,
+			setSimulationsStatusData
 		]
 	);
 
 	const autoRefreshPage = useCallback(
 		(pageState: Partial<PageState> = {}) => {
-			const stateToSetter: Record<keyof PageState, Function> = {
-				pageIdx: setPageIdx,
-				pageSize: setPageSize,
-				orderType: setOrderType,
-				orderBy: setOrderBy,
-				pageCount: setPageCount
-			};
+			if (pageState.pageIdx !== undefined) setPageIdx(pageState.pageIdx);
+			if (pageState.pageCount !== undefined) setPageCount(pageState.pageCount);
 
-			Object.entries(pageState).forEach(([key, value]) =>
-				stateToSetter[key as keyof PageState](value)
-			);
+			if (
+				pageState.pageSize !== undefined ||
+				pageState.orderType !== undefined ||
+				pageState.orderBy !== undefined
+			) {
+				setQueryState(prev => ({
+					...prev,
+					...(pageState.pageSize !== undefined ? { pageSize: pageState.pageSize } : {}),
+					...(pageState.orderType !== undefined
+						? { orderType: pageState.orderType }
+						: {}),
+					...(pageState.orderBy !== undefined ? { orderBy: pageState.orderBy } : {})
+				}));
+			}
+
 			const { pageIdx, pageSize, orderType, orderBy } = pageState;
 			refreshPage(pageIdx, pageSize, orderType, orderBy);
 		},
-		[refreshPage]
+		[refreshPage, setQueryState]
 	);
 
 	const cancelSpecificSimulation = useCallback(
@@ -275,8 +319,23 @@ const SimulationsGridHelpers = (
 	const handlePageChange = (event: ChangeEvent<unknown>, pageIdx: number) =>
 		autoRefreshPage({ pageIdx });
 
-	const handleOrderChange = (orderType: OrderType, orderBy: OrderBy, pageSize: number) =>
-		autoRefreshPage({ orderType, orderBy, pageSize });
+	const handleOrderChange = (
+		nextOrderType: OrderType,
+		nextOrderBy: OrderBy,
+		nextPageSize: number
+	) =>
+		autoRefreshPage({
+			orderType: nextOrderType,
+			orderBy: nextOrderBy,
+			pageSize: nextPageSize,
+			...(nextPageSize !== pageSize ? { pageIdx: 1 } : {})
+		});
+
+	const handleStatusFilterChange = (nextStatusFilter: SimulationStatusFilter) => {
+		setQueryState(prev => ({ ...prev, statusFilter: nextStatusFilter }));
+		setPageIdx(1);
+		refreshPage(1, pageSize, orderType, orderBy, STATUS_FILTER_TO_STATES[nextStatusFilter]);
+	};
 
 	const pageData: PageParamProps & PageNavigationProps = {
 		orderType,
@@ -286,6 +345,12 @@ const SimulationsGridHelpers = (
 		pageSize,
 		handleOrderChange,
 		handlePageChange
+	};
+
+	const filterBarData: SimulationsFilterBarProps = {
+		statusFilter,
+		handleStatusFilterChange,
+		simulationsCount
 	};
 
 	return {
@@ -299,6 +364,7 @@ const SimulationsGridHelpers = (
 		cancelSpecificSimulation,
 		deleteSpecificSimulation,
 		pageData,
+		filterBarData,
 		isModalOpen,
 		setIsModalOpen,
 		submitDelete

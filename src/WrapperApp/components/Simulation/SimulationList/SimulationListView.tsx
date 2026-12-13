@@ -1,6 +1,8 @@
+import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined';
 import FolderOffIcon from '@mui/icons-material/FolderOff';
 import {
 	Box,
+	Button,
 	CircularProgress,
 	Paper,
 	Table,
@@ -9,10 +11,12 @@ import {
 	TableContainer,
 	TableHead,
 	TableRow,
+	TableSortLabel,
 	Typography,
 	useTheme
 } from '@mui/material';
 
+import { OrderBy, OrderType } from '../../../../types/RequestTypes';
 import {
 	JobStatusData,
 	SimulationInfo,
@@ -22,6 +26,11 @@ import { SimulationListRow } from './SimulationListRow';
 
 export interface SimulationListViewProps {
 	simulations?: JobStatusData[];
+	orderBy?: OrderBy;
+	orderType?: OrderType;
+	onOrderChange?: (orderType: OrderType, orderBy: OrderBy) => void;
+	hasActiveFilter?: boolean;
+	onResetFilter?: () => void;
 	handleLoadResults?: (taskId: string | null, simulation: SimulationInfo) => void;
 	handleShowInputFiles?: (inputFiles?: SimulationInputFiles, title?: string) => void;
 	handleDelete?: (jobId: string) => void;
@@ -32,6 +41,11 @@ export interface SimulationListViewProps {
 
 export function SimulationListView({
 	simulations,
+	orderBy,
+	orderType,
+	onOrderChange,
+	hasActiveFilter = false,
+	onResetFilter,
 	handleLoadResults,
 	handleDelete,
 	handleCancel,
@@ -40,6 +54,25 @@ export function SimulationListView({
 	goToEditor
 }: SimulationListViewProps) {
 	const theme = useTheme();
+
+	const isStartedSortActive = orderBy === OrderBy.START_TIME;
+	const startedSortDirection: 'asc' | 'desc' =
+		isStartedSortActive && orderType === OrderType.ASCEND ? 'asc' : 'desc';
+
+	const handleStartedSortClick = () => {
+		if (!onOrderChange) return;
+
+		if (isStartedSortActive) {
+			const nextOrderType =
+				orderType === OrderType.ASCEND ? OrderType.DESCEND : OrderType.ASCEND;
+
+			onOrderChange(nextOrderType, OrderBy.START_TIME);
+
+			return;
+		}
+
+		onOrderChange(OrderType.DESCEND, OrderBy.START_TIME);
+	};
 
 	if (!simulations) {
 		return (
@@ -56,6 +89,48 @@ export function SimulationListView({
 	}
 
 	if (simulations.length === 0) {
+		if (hasActiveFilter) {
+			return (
+				<Box
+					sx={{
+						width: '100%',
+						px: theme.spacing(2),
+						py: theme.spacing(2),
+						boxSizing: 'border-box'
+					}}>
+					<Paper
+						variant='outlined'
+						sx={{
+							borderColor: theme.palette.divider,
+							borderRadius: 1,
+							p: 5,
+							display: 'flex',
+							flexDirection: 'column',
+							alignItems: 'center',
+							gap: 1.5,
+							textAlign: 'center'
+						}}>
+						<FilterAltOffOutlinedIcon
+							sx={{ fontSize: 36, color: theme.palette.text.disabled }}
+						/>
+						<Typography
+							variant='subtitle1'
+							color='text.secondary'>
+							No simulations match the current filter
+						</Typography>
+						{onResetFilter && (
+							<Button
+								size='small'
+								variant='outlined'
+								onClick={onResetFilter}>
+								Show all simulations
+							</Button>
+						)}
+					</Paper>
+				</Box>
+			);
+		}
+
 		return (
 			<Box
 				sx={{
@@ -108,16 +183,18 @@ export function SimulationListView({
 					size='small'
 					aria-label='Simulations list'
 					sx={{
-						minWidth: 900,
+						minWidth: 1080,
 						tableLayout: 'fixed'
 					}}>
 					<colgroup>
 						<col style={{ width: '44px' }} />
 						<col />
+						<col style={{ width: '122px' }} />
+						<col style={{ width: '96px' }} />
 						<col style={{ width: '112px' }} />
 						<col style={{ width: '175px' }} />
 						<col style={{ width: '148px' }} />
-						<col style={{ width: '82px' }} />
+						<col style={{ width: '86px' }} />
 						<col style={{ width: '240px' }} />
 					</colgroup>
 					<TableHead>
@@ -145,9 +222,39 @@ export function SimulationListView({
 								aria-label='Expand'
 							/>
 							<TableCell>Simulation</TableCell>
+							<TableCell>Simulator</TableCell>
+							<TableCell>Platform</TableCell>
 							<TableCell>Status</TableCell>
 							<TableCell>Primaries &amp; Tasks</TableCell>
-							<TableCell>Started</TableCell>
+							<TableCell
+								sortDirection={
+									onOrderChange && isStartedSortActive
+										? startedSortDirection
+										: false
+								}>
+								{onOrderChange ? (
+									<TableSortLabel
+										active={isStartedSortActive}
+										direction={startedSortDirection}
+										onClick={handleStartedSortClick}
+										sx={{
+											'color': 'inherit',
+											'&:hover': {
+												color: theme.palette.text.primary
+											},
+											'&.Mui-active': {
+												color: theme.palette.text.primary
+											},
+											'& .MuiTableSortLabel-icon': {
+												fontSize: '1rem'
+											}
+										}}>
+										Started
+									</TableSortLabel>
+								) : (
+									'Started'
+								)}
+							</TableCell>
 							<TableCell align='right'>Duration</TableCell>
 							<TableCell align='right'>Actions</TableCell>
 						</TableRow>
