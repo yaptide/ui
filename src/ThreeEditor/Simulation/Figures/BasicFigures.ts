@@ -215,7 +215,8 @@ export interface Geant4FigureJSON extends SimulationMeshJSON {
 
 // The root of the Geant4 figure tree is the World volume, which Geant4 requires
 // to be unrotated and placed at the origin of the global coordinate system.
-const isGeant4World = (figure: THREE.Object3D) => !isGeant4Figure(figure.parent);
+const isGeant4World = (figure: THREE.Object3D) =>
+	figure.parent !== null && !isGeant4Figure(figure.parent);
 
 export class Geant4Box extends BoxFigure {
 	simulationMaterial: SimulationMaterialType;
