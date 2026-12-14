@@ -100,11 +100,10 @@ export class FigureManager
 		return this.figureContainer.children;
 	}
 
-	addFigure(figure: BasicFigure<THREE.BufferGeometry>) {
-		// Geant4 geometry is a single tree: new figures go into the World, if there is one
+	addFigure(figure: BasicFigure<THREE.BufferGeometry>, parent?: Object3D) {
+		// By default Geant4 figures go into the World if there is one
 		const [world] = this.figures;
-		const parent =
-			isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
+		parent ??= isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
 		figure.name = this.figureContainer.uniqueNameForChild(figure);
 		parent.add(figure);
 
