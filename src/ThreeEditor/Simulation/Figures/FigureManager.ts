@@ -104,8 +104,12 @@ export class FigureManager
 		// By default Geant4 figures go into the World if there is one
 		const [world] = this.figures;
 		parent ??= isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
-		figure.name = this.figureContainer.uniqueNameForChild(figure);
 		parent.add(figure);
+
+		// Names are unique in the whole tree, also for figures copied inside a duplicate
+		figure.traverse(child => {
+			child.name = this.figureContainer.uniqueNameForChild(child as BasicFigure);
+		});
 
 		// A container signals the addition itself, the World is a figure and does not
 		if (!isSimulationSceneContainer(parent)) this.editor.signals.objectAdded.dispatch(figure);
