@@ -192,6 +192,14 @@ export class FigureManager
 		this.name = name;
 		this.figureContainer.fromSerialized(figures);
 
+		// Older projects may have the World moved or rotated, but Geant4 places it at the origin
+		const [world] = this.figures;
+
+		if (isGeant4Figure(world)) {
+			world.position.set(0, 0, 0);
+			world.rotation.set(0, 0, 0);
+		}
+
 		const dispatchFigureAdded = (object: Object3D) => {
 			this.signals.figureAdded.dispatch(object);
 
