@@ -224,6 +224,10 @@ export class Geant4Box extends BoxFigure {
 		return isGeant4World(this);
 	}
 
+	get notDuplicatable() {
+		return isGeant4World(this);
+	}
+
 	get notRotatable() {
 		return isGeant4World(this);
 	}
@@ -262,6 +266,10 @@ export class Geant4Cylinder extends CylinderFigure {
 		return isGeant4World(this);
 	}
 
+	get notDuplicatable() {
+		return isGeant4World(this);
+	}
+
 	get notRotatable() {
 		return isGeant4World(this);
 	}
@@ -297,6 +305,10 @@ export class Geant4Sphere extends SphereFigure {
 	simulationMaterial: SimulationMaterialType;
 
 	get notMovable() {
+		return isGeant4World(this);
+	}
+
+	get notDuplicatable() {
 		return isGeant4World(this);
 	}
 
