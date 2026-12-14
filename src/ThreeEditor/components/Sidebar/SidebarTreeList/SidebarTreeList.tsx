@@ -81,9 +81,10 @@ export function SidebarTreeList(props: {
 	);
 
 	// Handled after rendering, so that adding a first child also expands its parent
-	const [selected, setSelected] = useState<Object3D | null>(null);
-	useSignal(editor, 'objectSelected', setSelected);
-	useEffect(() => handleSelected(selected), [handleSelected, selected]);
+	const [selection, setSelection] = useState<{ object: Object3D | null }>({ object: null });
+	const onSelected = useCallback((object: Object3D | null) => setSelection({ object }), []);
+	useSignal(editor, 'objectSelected', onSelected);
+	useEffect(() => handleSelected(selection.object), [handleSelected, selection]);
 
 	useEffect(() => {
 		refreshTreeData();
