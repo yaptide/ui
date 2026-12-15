@@ -18,6 +18,7 @@ import { Object3D } from 'three';
 import StyledAccordion from '../../../../shared/components/StyledAccordion';
 import { useSignal } from '../../../../util/hooks/signals';
 import { isDescendantOf } from '../../../../util/isDescendantOf';
+import { testIds } from '../../../../util/testIds';
 import { CommandButtonProps } from '../../../../util/Ui/CommandButtonProps';
 import { YaptideEditor } from '../../../js/YaptideEditor';
 import { SimulationElement } from '../../../Simulation/Base/SimulationElement';
@@ -113,6 +114,7 @@ function EditorSidebarTabTreeElement(props: TreeElement & { editor: YaptideEdito
 			expanded={expanded}
 			onChange={(_, isExpanded) => setExpanded(isExpanded)}>
 			<AccordionSummary
+				data-testid={testIds.editorSidebarAccordion(props.title)}
 				expandIcon={
 					<ExpandMoreIcon
 						color={containsSelected && !expanded ? 'secondary' : undefined}
