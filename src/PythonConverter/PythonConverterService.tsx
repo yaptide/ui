@@ -10,7 +10,7 @@ import {
 	RequiredInputFiles,
 	SimulatorDetection
 } from '../WrapperApp/components/InputEditor/simulatorDetection';
-import { PythonWorker } from './PythonWorker';
+import { PythonWorker, ZoneValidationResult } from './PythonWorker';
 
 declare global {
 	interface Window {
@@ -31,6 +31,7 @@ export interface PythonConverterContext {
 	) => Promise<Map<keyof RemoveIndex<SimulationInputFiles>, string>>;
 	detectSimulators: (files: Record<string, string>) => Promise<SimulatorDetection>;
 	requiredInputFiles: () => Promise<RequiredInputFiles>;
+	validateZones: (editorJson: EditorJson) => Promise<ZoneValidationResult>;
 	isConverterReady: boolean;
 }
 
@@ -95,10 +96,16 @@ const PythonConverter = (props: PythonConverterProps) => {
 		[]
 	);
 
+	const validateZones = useCallback(
+		async (editorJson: EditorJson) => await workerRef.current!.validateZones(editorJson),
+		[]
+	);
+
 	const value: PythonConverterContext = {
 		convertJSON,
 		detectSimulators,
 		requiredInputFiles,
+		validateZones,
 		isConverterReady
 	};
 

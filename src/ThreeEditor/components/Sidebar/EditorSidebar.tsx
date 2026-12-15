@@ -14,6 +14,7 @@ import { YaptideEditor } from '../../js/YaptideEditor';
 import { PhysicConfiguration } from './properties/category/PhysicConfiguration';
 import { PropertiesPanel } from './properties/PropertiesPanel';
 import { SidebarTreeList } from './SidebarTreeList/SidebarTreeList';
+import { CheckOverlapsButton } from './tabs/CheckOverlapsButton';
 import { EditorSidebarTabTree } from './tabs/EditorSidebarTabTree';
 
 interface EditorSidebarProps {
@@ -205,6 +206,7 @@ function getGeometryTabElements(
 			title: 'Zones',
 			add: btnProps['Zones'],
 			sources: sources.allZones,
+			actions: <CheckOverlapsButton editor={editor} />,
 			tree: (
 				<>
 					<SidebarTreeList

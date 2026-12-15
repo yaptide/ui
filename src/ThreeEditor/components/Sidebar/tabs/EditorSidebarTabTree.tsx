@@ -35,6 +35,7 @@ export interface TreeItem {
 export type TreeElement = {
 	title: string;
 	add: CommandButtonProps[];
+	actions?: ReactElement;
 	tree: ReactElement;
 	sources: Object3D[];
 };
@@ -134,6 +135,7 @@ function EditorSidebarTabTreeElement(props: TreeElement & { editor: YaptideEdito
 							{...add}
 						/>
 					))}
+					{props.actions}
 				</Stack>
 				{props.tree}
 			</AccordionDetails>
