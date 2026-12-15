@@ -78,14 +78,12 @@ export function InputFilesEditor({
 								)}
 								<Button
 									color='info'
-									sx={{ color: 'info.light' }}
 									disabled={value.trim() === ''}
 									onClick={() => saveInputFile(name, value)}>
 									Download
 								</Button>
 								<Button
 									color='warning'
-									sx={{ color: 'warning.light' }}
 									disabled={value.trim() === ''}
 									onClick={() => onClear(name)}>
 									Clear
@@ -93,7 +91,6 @@ export function InputFilesEditor({
 								{onRemove && (
 									<Button
 										color='error'
-										sx={{ color: 'error.light' }}
 										onClick={() => onRemove(name)}>
 										Delete
 									</Button>
@@ -122,8 +119,7 @@ export function InputFilesEditor({
 									}}>
 									<Typography
 										variant='body2'
-										color='warning'
-										sx={{ color: 'warning.light' }}>
+										color='warning'>
 										{issue.message}
 									</Typography>
 									{onRename && (

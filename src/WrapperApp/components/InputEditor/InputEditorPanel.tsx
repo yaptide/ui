@@ -194,7 +194,7 @@ export default function InputEditorPanel() {
 					</Menu>
 					<Button
 						color='info'
-						sx={{ marginLeft: 'auto', color: theme.palette.info.light }}
+						sx={{ marginLeft: 'auto' }}
 						disabled={!hasInputFiles}
 						onClick={() =>
 							saveInputFilesAsZip(
@@ -219,11 +219,7 @@ export default function InputEditorPanel() {
 					<Typography
 						color='error'
 						variant='body2'
-						sx={{
-							color: 'error.light',
-							textAlign: 'center',
-							marginTop: theme.spacing(1)
-						}}>
+						sx={{ textAlign: 'center', marginTop: theme.spacing(1) }}>
 						{detectionError}
 					</Typography>
 				)}

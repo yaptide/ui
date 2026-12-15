@@ -15,7 +15,7 @@ export default function SimulationCardSmall({
 }: SimulationCardProps) {
 	const theme = useTheme();
 	const { yaptideEditor } = useStore();
-	const { statusColor, onClickLoadToEditor } = SimulationCardHelpers({
+	const { statusColor, statusContrastColor, onClickLoadToEditor } = SimulationCardHelpers({
 		loadResults,
 		setDisableLoadJson: () => {},
 		showInputFiles: () => {},
@@ -32,6 +32,10 @@ export default function SimulationCardSmall({
 	const formatDateTime = (date: Date) => formatDate(date, 'yyyy-MM-dd HH:mm:ss');
 
 	const highlightColor = statusColor(
+		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
+	);
+
+	const highlightContrastColor = statusContrastColor(
 		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
 	);
 
@@ -83,7 +87,7 @@ export default function SimulationCardSmall({
 						}
 						sx={{
 							backgroundColor: highlightColor,
-							color: 'white',
+							color: highlightContrastColor,
 							width: 'fit-content'
 						}}
 					/>
@@ -96,17 +100,15 @@ export default function SimulationCardSmall({
 					)}
 					<ButtonGroup fullWidth>
 						<Button
-							color='secondary'
-							sx={{ color: 'secondary.light' }}
 							variant='outlined'
+							color='secondary'
 							disabled={simulationStatus.jobState !== StatusState.COMPLETED}
 							onClick={loadResults && (() => loadResults(simulationStatus.jobId))}>
 							Load Results
 						</Button>
 						<Button
-							color='secondary'
-							sx={{ color: 'secondary.light' }}
 							variant='outlined'
+							color='secondary'
 							onClick={() => onClickLoadToEditor(simulationStatus)}>
 							Load to Editor
 						</Button>

@@ -48,7 +48,6 @@ export function LoadFileDialog({
 				data-testid={testIds.dialogAction('load-file', 'cancel')}
 				onClick={onClose}
 				color='secondary'
-				sx={{ color: 'secondary.light' }}
 				autoFocus>
 				Cancel
 			</Button>

@@ -33,8 +33,7 @@ const innerElement = (props: DragDropInnerElementProps) => {
 				<Button
 					component={'label'}
 					htmlFor={id}
-					startIcon={<FileUploadIcon />}
-					sx={{ color: 'primary.light' }}>
+					startIcon={<FileUploadIcon />}>
 					Upload files
 				</Button>
 				or drag and drop it here.

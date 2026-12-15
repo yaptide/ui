@@ -95,31 +95,31 @@ function App() {
 						default: prefersDarkMode ? '#101010' : '#ddd'
 					},
 					primary: {
-						main: '#218055',
-						light: prefersDarkMode ? '#2EB376' : '#1E734C'
+						main: prefersDarkMode ? '#2EB376' : '#1E734C',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					secondary: {
-						main: prefersDarkMode ? '#8A60B3' : '#8261c3',
-						light: prefersDarkMode ? '#C4A9F2' : '#674D99'
+						main: prefersDarkMode ? '#C4A9F2' : '#674D99',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					accordion: {
 						main: prefersDarkMode ? '#343434' : '#e9e9e9'
 					},
 					error: {
-						main: prefersDarkMode ? '#D32F2F' : '#D32F2F',
-						light: prefersDarkMode ? '#F23636' : '#B32828'
+						main: prefersDarkMode ? '#F23636' : '#B32828',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					success: {
-						main: prefersDarkMode ? '#308033' : '#1E824E',
-						light: prefersDarkMode ? '#3EA642' : '#1B7345'
+						main: prefersDarkMode ? '#3EA642' : '#1B7345',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					info: {
-						main: prefersDarkMode ? '#0174B3' : '#0B5FA5',
-						light: prefersDarkMode ? '#0288D1' : '#0A5899'
+						main: prefersDarkMode ? '#0288D1' : '#0A5899',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					warning: {
-						main: '#B35F00',
-						light: prefersDarkMode ? '#E68A00' : '#8F4E00'
+						main: prefersDarkMode ? '#E68A00' : '#8F4E00',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					}
 				},
 				typography: {

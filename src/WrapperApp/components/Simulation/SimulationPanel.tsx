@@ -99,7 +99,6 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 								</Button>
 								<Button
 									color='info'
-									sx={{ color: theme.palette.info.light }}
 									onClick={() =>
 										saveInputFilesAsZip(
 											modalInputFiles,
@@ -114,7 +113,6 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 								</Button>
 								<Button
 									color='info'
-									sx={{ color: theme.palette.info.light }}
 									onClick={() => setShowInputFilesEditor(false)}>
 									Close
 								</Button>

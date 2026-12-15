@@ -534,11 +534,7 @@ export function RunSimulationForm({
 						<Typography
 							variant='caption'
 							color='warning'
-							sx={{
-								color: 'warning.light',
-								textAlign: 'center',
-								marginBottom: theme.spacing(1)
-							}}>
+							sx={{ textAlign: 'center', marginBottom: theme.spacing(1) }}>
 							These input files were added before the current project was loaded.
 						</Typography>
 					)}
@@ -584,8 +580,6 @@ export function RunSimulationForm({
 											onClick={() => toggleSelected(name)}
 											onDelete={() => toggleSelected(name)}
 											sx={{
-												'--mui-palette-success-main':
-													'var(--mui-palette-success-light)',
 												'& .MuiChip-icon': {
 													color: 'success.main'
 												},
@@ -726,7 +720,6 @@ export function RunSimulationForm({
 							For the full version of the app, head to{' '}
 							<Link
 								color='secondary'
-								sx={{ color: 'secondary.light' }}
 								underline='none'
 								href={'https://yaptide.c3.plgrid.pl'}>
 								yaptide.c3.plgrid.pl
@@ -734,7 +727,6 @@ export function RunSimulationForm({
 							or follow{' '}
 							<Link
 								color='secondary'
-								sx={{ color: 'secondary.light' }}
 								underline='none'
 								href={'https://yaptide.github.io/for_developers/'}>
 								installation steps

@@ -60,6 +60,29 @@ const SimulationCardHelpers = ({
 		}
 	};
 
+	const statusContrastColor = (status?: StatusState) => {
+		switch (status) {
+			case StatusState.FAILED:
+				return 'error.contrastText';
+			case StatusState.RUNNING:
+				return 'info.contrastText';
+			case StatusState.COMPLETED:
+				return 'success.contrastText';
+			case StatusState.LOCAL:
+				return 'warning.contrastText';
+			case StatusState.MERGING_QUEUED:
+				return 'info.contrastText';
+			case StatusState.MERGING_RUNNING:
+				return 'info.contrastText';
+			case StatusState.CANCELED:
+				return 'common.white';
+			case StatusState.PENDING:
+				return 'secondary.contrastText';
+			default:
+				return 'common.white';
+		}
+	};
+
 	const onClickLoadResults = () => {
 		loadResults?.call(null, simulationStatus.jobId);
 	};
@@ -143,6 +166,7 @@ const SimulationCardHelpers = ({
 
 	return {
 		statusColor,
+		statusContrastColor,
 		onClickLoadResults,
 		onClickInputFiles,
 		onClickShowError,

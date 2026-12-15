@@ -123,7 +123,6 @@ export function ExportImageDialog({
 			}>
 			<Button
 				color='secondary'
-				sx={{ color: 'secondary.light' }}
 				onClick={onClose}>
 				Cancel
 			</Button>

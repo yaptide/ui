@@ -65,7 +65,6 @@ export function EditProjectInfoDialog({
 				onClick={onClose}
 				autoFocus
 				color='secondary'
-				sx={{ color: 'secondary.light' }}
 				data-testid={testIds.dialogAction('edit-project', 'cancel')}>
 				Cancel
 			</Button>
