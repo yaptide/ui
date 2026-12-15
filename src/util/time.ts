@@ -1,3 +1,7 @@
+import { formatDate } from 'date-fns/format';
+
+export const formatDateTime = (date: Date): string => formatDate(date, 'yyyy-MM-dd HH:mm:ss');
+
 export const millisecondsToTimeString = (milliseconds: number): string => {
 	const seconds = Math.floor(milliseconds / 1000);
 	const minutes = Math.floor(seconds / 60);
