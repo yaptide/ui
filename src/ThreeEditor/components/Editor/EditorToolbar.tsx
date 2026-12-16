@@ -91,7 +91,9 @@ export function EditorToolbar({ editor, sx }: EditorToolbarProps) {
 			{toolButtons.map(({ label, icon, value, disabled }, idx) => (
 				<Box
 					key={idx}
-					mr={1}>
+					sx={{
+						mr: 1
+					}}>
 					<Tooltip title={label}>
 						{tool === value ? (
 							<SelectedButton
@@ -99,7 +101,6 @@ export function EditorToolbar({ editor, sx }: EditorToolbarProps) {
 								edge='end'
 								color='inherit'
 								disabled={disabled}
-								aria-label={'menu-' + label}
 								onClick={() => onClick(value)}>
 								{icon}
 							</SelectedButton>
@@ -110,7 +111,6 @@ export function EditorToolbar({ editor, sx }: EditorToolbarProps) {
 								color='inherit'
 								disabled={disabled}
 								component='span'
-								aria-label={'menu-' + label}
 								onClick={() => onClick(value)}>
 								{icon}
 							</IconButton>

@@ -2,7 +2,7 @@ import { Backdrop, CircularProgress, Theme, Typography } from '@mui/material';
 import { KeycloakTokenParsed } from 'keycloak-js';
 import ky, { HTTPError, KyInstance } from 'ky';
 import { useSnackbar } from 'notistack';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useConfig } from '../config/ConfigService';
 import { RequestAuthLogin, RequestAuthLogout, RequestAuthRefresh } from '../types/RequestTypes';
@@ -75,11 +75,16 @@ export interface AuthContext {
 }
 
 const [useAuth, AuthContextProvider] = createGenericContext<AuthContext>();
-const ignored_messages = ['No token provided', 'Job with provided ID does not exist'];
+const ignored_messages = [
+	'No token provided',
+	'Job with provided ID does not exist',
+	'Logfiles are unavailable'
+];
 
 const Auth = ({ children }: GenericContextProviderProps) => {
 	const { backendUrl, demoMode } = useConfig();
 	const [user, setUser] = useState<AuthUser | null>(load(StorageKey.USER, isAuthUser));
+	const userRef = useRef(user);
 	const [reachInterval, setReachInterval] = useState<number>();
 	const [refreshInterval, setRefreshInterval] = useState<number | undefined>(180000); // 3 minutes in ms default interval for refresh token
 	const { keycloak, initialized } = useKeycloakAuth();
@@ -100,9 +105,9 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 		() =>
 			ky.create({
 				credentials: 'include',
-				prefixUrl: backendUrl,
-				//overwrite default json parser to convert snake_case to camelCase
-				parseJson: (text: string) => {
+				prefix: backendUrl,
+				parseJson: (text: string, { response }) => {
+					if (text === '' && response.ok) return text;
 					const json = JSON.parse(text);
 
 					if (typeof json === 'object' && json) return snakeToCamelCase(json, true);
@@ -112,22 +117,34 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 				},
 				hooks: {
 					afterResponse: [
-						async (_request, _options, response) => {
-							if (response?.status in [401, 403]) setUser(null);
-							if (response?.status === 403)
-								enqueueSnackbar('Please log in again.', { variant: 'warning' });
+						async ({ request, options, response, retryCount }) => {
+							try {
+								if (response?.status === 403)
+									enqueueSnackbar('Please log in again.', { variant: 'warning' });
 
-							if (response?.status > 300) {
-								const message = await response
-									.json()
-									.then(parseYaptideResponseMessage);
+								if (response?.status > 300) {
+									const message = await response
+										.json()
+										.then(parseYaptideResponseMessage)
+										.catch(() => undefined);
 
-								if (!ignored_messages.includes(message))
-									enqueueSnackbar(message, {
-										variant: 'error'
-									});
+									if (message && !ignored_messages.includes(message))
+										enqueueSnackbar(message, {
+											variant: 'error'
+										});
 
-								return Promise.reject(response);
+									return await Promise.reject(response);
+								}
+							} catch (error) {
+								const { limit, methods } = options.retry;
+
+								if (
+									retryCount < limit &&
+									methods.some(method => method.toUpperCase() === request.method)
+								)
+									return ky.retry();
+
+								throw error;
 							}
 						}
 					]
@@ -337,6 +354,8 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 	const refresh = useCallback(async () => {
 		if (user?.source === 'keycloak' && isAuthorized) return tokenVerification();
 
+		if (user === null) return;
+
 		if (demoMode || !isServerReachable) {
 			setRefreshInterval(undefined);
 			setUser(null);
@@ -350,12 +369,21 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 				.json<ResponseAuthRefresh>();
 
 			return setRefreshInterval(getRefreshDelay(accessExp));
-		} catch (_) {}
+		} catch (error) {
+			const sessionRejected = error instanceof Response && [401, 403].includes(error.status);
+			const sessionStillActive = userRef.current === user;
+
+			if (sessionRejected && sessionStillActive) {
+				setRefreshInterval(undefined);
+				setUser(null);
+			}
+		}
 	}, [demoMode, isAuthorized, isServerReachable, kyIntervalRef, tokenVerification, user]);
 
 	const authKy = useMemo(() => kyRef, [kyRef]);
 
 	useEffect(() => {
+		userRef.current = user;
 		save(StorageKey.USER, user);
 	}, [user]);
 

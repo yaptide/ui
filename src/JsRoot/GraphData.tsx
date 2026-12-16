@@ -61,6 +61,7 @@ export type Estimator = {
 	name: string;
 	metadata?: unknown;
 	pages: Page[];
+	outputUuid?: string;
 	scoringOutputJsonRef?: ScoringOutputJSON;
 };
 
@@ -142,7 +143,9 @@ function Section({ title, children }: SectionProps) {
 		<>
 			<Typography
 				variant='h6'
-				fontWeight='bold'>
+				sx={{
+					fontWeight: 'bold'
+				}}>
 				{title}:
 			</Typography>
 			<Box sx={{ margin: theme.spacing(1) }}>{children}</Box>
@@ -159,6 +162,7 @@ function GraphInfo(props: { filter: FilterJSON | undefined }) {
 	return (
 		<>
 			<IconButton
+				aria-label='Graph filter information'
 				color='primary'
 				onClick={() => setOpen(true)}
 				ref={anchorRef}>
@@ -276,6 +280,7 @@ export function generateGraphs(
 					})}>
 					{isPage1d(page) && (
 						<IconButton
+							aria-label='Download graph as CSV'
 							onClick={() => onClickSaveToFile(page as Page1D)}
 							color='primary'>
 							<FileDownloadIcon fontSize='large' />

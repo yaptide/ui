@@ -33,6 +33,14 @@ export class GeantScoringOutput
 
 		return duplicated;
 	}
+
+	getDetectorOptions(): Record<string, string> {
+		const takenDetectors = this.editor.scoringManager.getTakenDetectors();
+
+		return this.editor.detectorManager.getDetectorOptions(
+			({ uuid }) => !takenDetectors.includes(uuid) || uuid === this.detector?.uuid
+		);
+	}
 }
 export const isGeantOutput = (x: unknown): x is GeantScoringOutput =>
 	x instanceof GeantScoringOutput;
