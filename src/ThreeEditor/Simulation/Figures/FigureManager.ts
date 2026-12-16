@@ -4,7 +4,7 @@ import { Object3D } from 'three';
 
 import { SimulationPropertiesType } from '../../../types/SimulationProperties';
 import { YaptideEditor } from '../../js/YaptideEditor';
-import { SimulationSceneContainer } from '../Base/SimulationContainer';
+import { isSimulationSceneContainer, SimulationSceneContainer } from '../Base/SimulationContainer';
 import { SimulationElementJSON } from '../Base/SimulationElement';
 import { SimulationElementManager } from '../Base/SimulationManager';
 import { SimulationMeshJSON } from '../Base/SimulationMesh';
@@ -16,6 +16,7 @@ import {
 	Geant4Cylinder,
 	Geant4FigureJSON,
 	Geant4Sphere,
+	isGeant4Figure,
 	SphereFigure
 } from './BasicFigures';
 
@@ -99,15 +100,33 @@ export class FigureManager
 		return this.figureContainer.children;
 	}
 
-	addFigure(figure: BasicFigure<THREE.BufferGeometry>) {
-		this.figureContainer.add(figure);
+	addFigure(figure: BasicFigure<THREE.BufferGeometry>, parent?: Object3D) {
+		// By default Geant4 figures go into the World if there is one
+		const [world] = this.figures;
+		parent ??= isGeant4Figure(figure) && isGeant4Figure(world) ? world : this.figureContainer;
+		parent.add(figure);
+
+		// Names are unique in the whole tree, also for figures copied inside a duplicate
+		figure.traverse(child => {
+			child.name = this.figureContainer.uniqueNameForChild(child as BasicFigure);
+		});
+
+		// A container signals the addition itself, the World is a figure and does not
+		if (!isSimulationSceneContainer(parent)) this.editor.signals.objectAdded.dispatch(figure);
+
 		this.editor.select(figure);
 		this.editor.signals.figureAdded.dispatch(figure);
 		this.editor.signals.sceneGraphChanged.dispatch(figure);
 	}
 
 	removeFigure(figure: BasicFigure<THREE.BufferGeometry>) {
-		this.figureContainer.remove(figure);
+		const { parent } = figure;
+		parent?.remove(figure);
+
+		// A container signals the removal itself, the World is a figure and does not
+		if (parent && !isSimulationSceneContainer(parent))
+			this.editor.signals.objectRemoved.dispatch(figure);
+
 		this.editor.deselect();
 		this.signals.figureRemoved.dispatch(figure);
 		this.signals.sceneGraphChanged.dispatch(figure);
@@ -172,6 +191,14 @@ export class FigureManager
 		this.uuid = uuid;
 		this.name = name;
 		this.figureContainer.fromSerialized(figures);
+
+		// Older projects may have the World moved or rotated, but Geant4 places it at the origin
+		const [world] = this.figures;
+
+		if (isGeant4Figure(world)) {
+			world.position.set(0, 0, 0);
+			world.rotation.set(0, 0, 0);
+		}
 
 		const dispatchFigureAdded = (object: Object3D) => {
 			this.signals.figureAdded.dispatch(object);

@@ -13,6 +13,7 @@ import {
 	isSimulationSceneContainer,
 	SimulationSceneChild
 } from '../../../Simulation/Base/SimulationContainer';
+import { isGeant4Figure } from '../../../Simulation/Figures/BasicFigures';
 import { SidebarTreeListItem, TreeItem, TreeItemData } from './SidebarTreeListItem';
 import { useGenerateTreeData } from './useGenerateTreeData';
 
@@ -79,7 +80,11 @@ export function SidebarTreeList(props: {
 		[sources]
 	);
 
-	useSignal(editor, 'objectSelected', handleSelected);
+	// Handled after rendering, so that adding a first child also expands its parent
+	const [selection, setSelection] = useState<{ object: Object3D | null }>({ object: null });
+	const onSelected = useCallback((object: Object3D | null) => setSelection({ object }), []);
+	useSignal(editor, 'objectSelected', onSelected);
+	useEffect(() => handleSelected(selection.object), [handleSelected, selection]);
 
 	useEffect(() => {
 		refreshTreeData();
@@ -164,6 +169,11 @@ export function SidebarTreeList(props: {
 			const { dragSource, dropTargetId } = options;
 
 			if (sortingDisabled) {
+				return false;
+			}
+
+			if (dropTargetId === 0 && isGeant4Figure(dragSource?.data?.object)) {
+				// Geant4 geometry has a single top-level figure, the World
 				return false;
 			}
 

@@ -1,3 +1,5 @@
+import { Object3D } from 'three';
+
 import { CapitalizeString } from '../../../util/Capitalize';
 import { YaptideEditor } from '../../js/YaptideEditor';
 import { SimulationSceneChild } from '../../Simulation/Base/SimulationContainer';
@@ -32,14 +34,16 @@ export class ObjectManagementFactory {
 		TChild extends SimulationSceneChild,
 		TManager extends SimulationElementManager<TNames[0], TChild, TNames[1]>,
 		TNames extends [string, string] = ManagerParams<TChild, TManager>
-	>(name: TNames[0], element: TChild, target: TManager) {
+	>(name: TNames[0], element: TChild, target: TManager, parent?: Object3D) {
+		const args = parent ? [element, parent] : [element];
+
 		return new ActionCommand(
 			this.editor,
 			target,
 			`Duplicate ${name}`,
 			`add${CapitalizeString(name)}`,
 			`remove${CapitalizeString(name)}`,
-			[element] as MethodArgs<TManager, `add${Capitalize<TNames[0]>}`>
+			args as MethodArgs<TManager, `add${Capitalize<TNames[0]>}`>
 		);
 	}
 

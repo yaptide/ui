@@ -21,6 +21,7 @@ export type SimulationCardProps = {
 	handleCancel?: (jobId: string) => void;
 	handleRefresh?: (jobId: string) => void;
 	showInputFiles?: (inputFiles?: SimulationInputFiles, title?: string) => void;
+	goToEditor?: () => void;
 } & CardProps;
 
 export default function SimulationCard({
@@ -30,6 +31,7 @@ export default function SimulationCard({
 	handleCancel,
 	handleRefresh,
 	showInputFiles,
+	goToEditor,
 	...other
 }: SimulationCardProps) {
 	const theme = useTheme();
@@ -37,6 +39,7 @@ export default function SimulationCard({
 	const [disableLoadJson, setDisableLoadJson] = useState(false);
 	const {
 		statusColor,
+		statusContrastColor,
 		onClickLoadResults,
 		onClickInputFiles,
 		onClickShowError,
@@ -46,6 +49,7 @@ export default function SimulationCard({
 		loadResults,
 		setDisableLoadJson,
 		showInputFiles,
+		goToEditor,
 		simulationStatus,
 		yaptideEditor
 	});
@@ -69,6 +73,10 @@ export default function SimulationCard({
 	const formatDateTime = (date: Date) => formatDate(date, 'yyyy-MM-dd HH:mm:ss');
 
 	const highlightColor = statusColor(
+		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
+	);
+
+	const highlightContrastColor = statusContrastColor(
 		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
 	);
 
@@ -100,6 +108,7 @@ export default function SimulationCard({
 				formatedStartDate={formatDateTime(startDate)}
 				simulationStatus={simulationStatus}
 				highlightColor={highlightColor}
+				highlightContrastColor={highlightContrastColor}
 			/>
 			<SimulationCardActions
 				simulationStatus={simulationStatus}

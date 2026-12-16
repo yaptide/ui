@@ -27,7 +27,13 @@ export const getDuplicateCommand = (editor: YaptideEditor, object: SimulationEle
 	const clone = object.duplicate();
 
 	if (isBasicFigure(clone)) {
-		return commandFactory.createDuplicateCommand('figure', clone, editor.figureManager);
+		// Same parent as the original, as the copied position is relative to it
+		return commandFactory.createDuplicateCommand(
+			'figure',
+			clone,
+			editor.figureManager,
+			object.parent ?? undefined
+		);
 	} else if (isScoringQuantity(clone) && isScoringQuantity(object)) {
 		const output = object.getParentOutput();
 

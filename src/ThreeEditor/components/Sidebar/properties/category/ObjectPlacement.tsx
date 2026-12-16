@@ -1,3 +1,4 @@
+import { Grid, Typography } from '@mui/material';
 import { Euler, MathUtils, Vector3 } from 'three';
 
 import { SimulationPropertiesType } from '../../../../../types/SimulationProperties';
@@ -7,6 +8,7 @@ import { SetBeamDirectionCommand } from '../../../../js/commands/SetBeamDirectio
 import { SetRotationCommand } from '../../../../js/commands/SetRotationCommand';
 import { YaptideEditor } from '../../../../js/YaptideEditor';
 import { SimulationElement } from '../../../../Simulation/Base/SimulationElement';
+import { isBasicFigure } from '../../../../Simulation/Figures/BasicFigures';
 import { Beam, isBeam } from '../../../../Simulation/Physics/Beam';
 import { Vector3PropertyField } from '../fields/PropertyField';
 import { PropertiesCategory } from './PropertiesCategory';
@@ -56,6 +58,13 @@ export function ObjectPlacement(props: { editor: YaptideEditor; object: Simulati
 		<PropertiesCategory
 			category={`Placement`}
 			visible={hasPlacement}>
+			{isBasicFigure(object.parent) && (
+				<Grid size={12}>
+					<Typography sx={{ textTransform: 'none', fontSize: 11 }}>
+						Relative to the parent figure
+					</Typography>
+				</Grid>
+			)}
 			{hasPosition(watchedObject) && (
 				<Vector3PropertyField
 					label='Position'

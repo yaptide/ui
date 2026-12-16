@@ -28,7 +28,8 @@ import {
 	ResponseGetPageContents,
 	ResponsePostJob,
 	SimulationInfo,
-	StatusState
+	StatusState,
+	TaskUnknownStatus
 } from '../types/ResponseTypes';
 import { FullSimulationData, SimulationService } from '../types/SimulationService';
 import { Geant4DatasetsType } from '../WrapperApp/components/Simulation/Geant4DatasetDownload';
@@ -52,7 +53,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 	resultsForEstimators: Record<JobId, Record<string, Estimator>>;
 	jobsEditorJson: Record<JobId, EditorJson>;
 	jobsMetadata: Record<JobId, JobMetadata>;
-	numPrimaries: number;
+	numPrimaries: Record<JobId, number>;
 
 	responseCache: Record<
 		'jobInputs' | 'jobStatusData' | 'jobResults' | 'estimatorsPages' | 'pageStatus',
@@ -74,7 +75,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			estimatorsPages: {},
 			pageStatus: {}
 		};
-		this.numPrimaries = 1; // default value that works as divisor
+		this.numPrimaries = {};
 	}
 
 	async helloWorld(signal?: AbortSignal): Promise<boolean> {
@@ -130,7 +131,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			.split('\n')
 			.find(l => l.startsWith('/run/beamOn'))
 			?.split(' ')[1];
-		this.numPrimaries = rawNumPrimaries ? parseInt(rawNumPrimaries) : 0;
+		this.numPrimaries[jobId] = rawNumPrimaries ? parseInt(rawNumPrimaries, 10) : 0;
 
 		worker.init().then(async () => {
 			this.jobsMetadata[jobId].phase = 'loading';
@@ -183,11 +184,31 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		return this.responseCache.jobInputs[info.jobId];
 	}
 
-	private getJobTasksStatus(jobId: string) {
+	private getJobTasksStatus(jobId: string): TaskUnknownStatus[] {
+		const worker = this.workers[jobId];
+		const requestedPrimaries = this.numPrimaries[jobId] ?? 0;
+		const workerState = worker.getState();
+		const taskState =
+			workerState === StatusState.PENDING ||
+			workerState === StatusState.RUNNING ||
+			workerState === StatusState.FAILED ||
+			workerState === StatusState.COMPLETED
+				? workerState
+				: undefined;
+
+		const simulatedPrimaries =
+			workerState === StatusState.COMPLETED
+				? requestedPrimaries
+				: worker.getSimulatedPrimaries();
+
 		return [
 			{
-				requestedPrimaries: this.numPrimaries,
-				simulatedPrimaries: this.workers[jobId].getSimulatedPrimaries()
+				taskId: 1,
+				taskState,
+				requestedPrimaries,
+				simulatedPrimaries,
+				startTime: worker.getStartTime().toString(),
+				endTime: worker.getEndTime()?.toString()
 			}
 		];
 	}
@@ -278,7 +299,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		const [info, cache = true, beforeCacheWrite, signal] = args;
 		const { jobId } = info;
 
-		if (this.responseCache.jobStatusData.hasOwnProperty(info.jobId)) {
+		if (cache && this.responseCache.jobStatusData.hasOwnProperty(info.jobId)) {
 			const cached = this.responseCache.jobStatusData[info.jobId];
 			cached.datasetPreparation = await this.getDatasetPreparation(jobId);
 
@@ -289,7 +310,8 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			return undefined;
 		}
 
-		this.responseCache.jobStatusData[info.jobId] = {
+		const workerState = this.workers[jobId].getState();
+		const statusData = {
 			jobId,
 			title: this.jobsMetadata[jobId]?.title,
 			startTime: this.workers[jobId].getStartTime().toString(),
@@ -300,14 +322,22 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 				server: '',
 				platform: 'DIRECT'
 			},
-			jobState: this.workers[jobId].getState(),
+			jobState: workerState,
 			jobTasksStatus: this.getJobTasksStatus(jobId),
 			datasetPreparation: await this.getDatasetPreparation(jobId)
 		} as JobStatusData;
 
-		if (cache) beforeCacheWrite?.(jobId, this.responseCache.jobStatusData[info.jobId]);
+		if (
+			workerState === StatusState.COMPLETED ||
+			workerState === StatusState.FAILED ||
+			workerState === StatusState.CANCELED
+		) {
+			this.responseCache.jobStatusData[info.jobId] = statusData;
 
-		return this.responseCache.jobStatusData[info.jobId];
+			if (cache) beforeCacheWrite?.(jobId, statusData);
+		}
+
+		return statusData;
 	}
 
 	async getJobLogs(...args: RequestGetJobLogs): Promise<JobLogs | undefined> {
@@ -362,7 +392,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		}
 
 		const parser = new Geant4ResultsFileParser(
-			this.numPrimaries,
+			this.numPrimaries[jobId] || 1,
 			this.inputFiles[jobId]['run.mac'],
 			this.jobsEditorJson[jobId]
 		);
@@ -573,23 +603,21 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		);
 
 		const simulations = await Promise.all(
-			paginatedWorkersEntries.map(
-				async ([jobId, worker]): Promise<JobStatusData> => ({
-					jobId,
-					title: this.jobsMetadata[jobId]?.title,
-					startTime: worker.getStartTime().toString(),
-					endTime: worker.getEndTime()?.toString(),
-					metadata: {
-						inputType: this.jobsMetadata[jobId].inputType,
-						simType: 'Geant4',
-						server: '',
-						platform: 'DIRECT'
-					},
-					jobState: worker.getState(),
-					jobTasksStatus: this.getJobTasksStatus(jobId),
-					datasetPreparation: await this.getDatasetPreparation(jobId)
-				})
-			)
+			paginatedWorkersEntries.map(async ([jobId, worker]): Promise<JobStatusData> => ({
+				jobId,
+				title: this.jobsMetadata[jobId]?.title,
+				startTime: worker.getStartTime().toString(),
+				endTime: worker.getEndTime()?.toString(),
+				metadata: {
+					inputType: this.jobsMetadata[jobId].inputType,
+					simType: 'Geant4',
+					server: '',
+					platform: 'DIRECT'
+				},
+				jobState: worker.getState(),
+				jobTasksStatus: this.getJobTasksStatus(jobId),
+				datasetPreparation: await this.getDatasetPreparation(jobId)
+			}))
 		);
 
 		return {

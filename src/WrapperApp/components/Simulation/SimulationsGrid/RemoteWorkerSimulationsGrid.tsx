@@ -80,8 +80,10 @@ export const RemoteWorkerSimulationsGrid = (props: SimulationsGridProps) => {
 				handleCancel={cancelSpecificSimulation}
 				handleDelete={deleteSpecificSimulation}
 				handleShowInputFiles={handleShowInputFiles}
+				goToEditor={props.goToEditor}
 				isBackendAlive={isBackendAlive}
 				simulator={props.simulator}
+				viewMode={props.viewMode}
 			/>
 			{isModalOpen && (
 				<DeleteSimulationModal
