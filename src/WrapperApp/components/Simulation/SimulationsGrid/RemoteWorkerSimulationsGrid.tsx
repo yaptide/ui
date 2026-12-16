@@ -7,6 +7,7 @@ import { JobStatusData, SimulationInfo, ValidStatusStates } from '../../../../ty
 import useIntervalAsync from '../../../../util/hooks/useIntervalAsync';
 import DeleteSimulationModal from '../Modal/DeleteSimulationModal';
 import { PaginatedSimulationsGrid } from '../SimulationCardGrid';
+import { STATUS_FILTER_TO_STATES } from '../SimulationList/SimulationListHelpers';
 import { useBackendAliveEffect } from './hooks/useBackendAliveEffect';
 import { useUpdateCurrentSimulationEffect } from './hooks/useUpdateCurrentSimulationEffect';
 import SimulationsGridHelpers from './SimulationsGridHelpers';
@@ -27,13 +28,17 @@ export const RemoteWorkerSimulationsGrid = (props: SimulationsGridProps) => {
 
 	const [controller] = useState(new AbortController());
 
+	const statusStates = props.queryState
+		? STATUS_FILTER_TO_STATES[props.queryState.statusFilter]
+		: ValidStatusStates;
+
 	const config: SimulationConfig = {
 		shouldConnect: !demoMode,
 		controller,
 		trackedId,
 		isBackendAlive,
 		setBackendAlive,
-		statusStates: ValidStatusStates
+		statusStates
 	};
 
 	const state: SimulationState = {
@@ -60,10 +65,11 @@ export const RemoteWorkerSimulationsGrid = (props: SimulationsGridProps) => {
 		cancelSpecificSimulation,
 		deleteSpecificSimulation,
 		pageData,
+		filterBarData,
 		isModalOpen,
 		setIsModalOpen,
 		submitDelete
-	} = SimulationsGridHelpers(config, handlers, state);
+	} = SimulationsGridHelpers(config, handlers, state, props.queryState, props.setQueryState);
 
 	useBackendAliveEffect(config, handlers, updateSimulationInfo, setPageCount);
 	useUpdateCurrentSimulationEffect(config, handlers, state);
@@ -75,13 +81,16 @@ export const RemoteWorkerSimulationsGrid = (props: SimulationsGridProps) => {
 			<PaginatedSimulationsGrid
 				simulations={simulationsStatusData}
 				pageData={pageData}
+				filterBarData={filterBarData}
 				handleLoadResults={handleLoadResults}
 				handleRefresh={updateSpecificSimulationData}
 				handleCancel={cancelSpecificSimulation}
 				handleDelete={deleteSpecificSimulation}
 				handleShowInputFiles={handleShowInputFiles}
+				goToEditor={props.goToEditor}
 				isBackendAlive={isBackendAlive}
 				simulator={props.simulator}
+				viewMode={props.viewMode}
 			/>
 			{isModalOpen && (
 				<DeleteSimulationModal

@@ -9,11 +9,13 @@ import { ConcreteDialogProps, CustomDialog } from './CustomDialog';
 export function LoadFileDialog({
 	onClose,
 	validVersion = true,
-	data
+	data,
+	onLoadSuccess
 }: ConcreteDialogProps<
 	{
 		validVersion: boolean;
 		data: EditorJson;
+		onLoadSuccess?: () => void;
 	} & Required<Pick<StoreContext, 'yaptideEditor'>>
 >) {
 	const { setYaptideEditorFromJSON } = useStore();
@@ -61,6 +63,7 @@ export function LoadFileDialog({
 
 					if (data) {
 						setYaptideEditorFromJSON(data);
+						onLoadSuccess?.();
 					}
 				}}>
 				Clear and proceed

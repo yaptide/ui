@@ -1,5 +1,5 @@
 import { Box, Button, Divider, Fade, Modal, useTheme } from '@mui/material';
-import { useState } from 'react';
+import { Dispatch, SetStateAction, useState } from 'react';
 
 import { useAuth } from '../../../services/AuthService';
 import { useInputFiles } from '../../../services/InputFilesContextProvider';
@@ -10,17 +10,33 @@ import { SimulationInputFiles } from '../../../types/ResponseTypes';
 import { InputFilesEditor } from '../InputEditor/InputFilesEditor';
 import { inputFilesZipName, saveInputFilesAsZip } from '../InputEditor/saveInputFiles';
 import { InputFiles } from '../InputEditor/simulatorDetection';
+import { SimulationListQueryState } from './SimulationList/SimulationListHelpers';
 import { Geant4LocalWorkerSimulationsGrid } from './SimulationsGrid/Geant4LocalWorkerSimulationsGrid';
 import { useIsBackendAlive } from './SimulationsGrid/hooks/useBackendAliveEffect';
 import { RemoteWorkerSimulationsGrid } from './SimulationsGrid/RemoteWorkerSimulationsGrid';
+import { SimulationViewMode, SimulationViewSwitcher } from './SimulationViewSwitcher';
 
 interface SimulationPanelProps {
 	goToResults?: () => void;
+	goToEditor?: () => void;
 	source: SimulationFetchSource;
 	setSource: (source: SimulationFetchSource) => void;
+	viewMode: SimulationViewMode;
+	setViewMode: (viewMode: SimulationViewMode) => void;
+	queryState: SimulationListQueryState;
+	setQueryState: Dispatch<SetStateAction<SimulationListQueryState>>;
 }
 
-export default function SimulationPanel({ goToResults, source, setSource }: SimulationPanelProps) {
+export default function SimulationPanel({
+	goToResults,
+	goToEditor,
+	source,
+	setSource,
+	viewMode,
+	setViewMode,
+	queryState,
+	setQueryState
+}: SimulationPanelProps) {
 	const theme = useTheme();
 	const { yaptideEditor } = useStore();
 	const auth = useAuth();
@@ -132,39 +148,63 @@ export default function SimulationPanel({ goToResults, source, setSource }: Simu
 				</Fade>
 			</Modal>
 
-			{isBackendAlive && auth.isAuthorized && (
-				<StyledTabs
-					value={source}
-					onChange={(_, v) => setSource(v)}
-					sx={{ m: 1 }}>
-					<StyledTab
-						label='Simulations from server'
-						value='remote'
-						key='remote'
-					/>
-					<StyledTab
-						label='Local simulations'
-						value='local'
-						key='local'
-					/>
-				</StyledTabs>
-			)}
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'space-between',
+					flexWrap: 'wrap',
+					gap: 1,
+					px: 2,
+					pt: 1
+				}}>
+				<Box>
+					{isBackendAlive && auth.isAuthorized && (
+						<StyledTabs
+							value={source}
+							onChange={(_, v) => setSource(v)}>
+							<StyledTab
+								label='Simulations from server'
+								value='remote'
+								key='remote'
+							/>
+							<StyledTab
+								label='Local simulations'
+								value='local'
+								key='local'
+							/>
+						</StyledTabs>
+					)}
+				</Box>
+				<SimulationViewSwitcher
+					viewMode={viewMode}
+					onChange={setViewMode}
+				/>
+			</Box>
 
 			{source === 'remote' ? (
 				<RemoteWorkerSimulationsGrid
 					goToResults={goToResults}
+					goToEditor={goToEditor}
 					setShowInputFilesEditor={setShowInputFilesEditor}
 					setInputFiles={showSimulationInputFiles}
 					simulator={
 						yaptideEditor?.contextManager.currentSimulator || SimulatorType.COMMON
 					}
+					viewMode={viewMode}
+					queryState={queryState}
+					setQueryState={setQueryState}
 				/>
 			) : (
 				<Geant4LocalWorkerSimulationsGrid
 					goToResults={goToResults}
+					goToEditor={goToEditor}
 					setInputFiles={showSimulationInputFiles}
 					setShowInputFilesEditor={setShowInputFilesEditor}
 					simulator={SimulatorType.GEANT4}
+					viewMode={viewMode}
+					queryState={queryState}
+					setQueryState={setQueryState}
 				/>
 			)}
 		</Box>

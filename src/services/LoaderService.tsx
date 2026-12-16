@@ -11,7 +11,7 @@ import { useStore } from './StoreService';
 export interface LoaderContext {
 	loadFromFiles: (files: FileList | undefined) => void;
 	loadFromUrl: (url: string) => void;
-	loadFromJson: (raw_json: object | null) => void;
+	loadFromJson: (raw_json: object | null, onLoadSuccess?: () => void) => void;
 	loadFromJsonString: (json_string: string) => void;
 }
 const [useLoader, LoaderContextProvider] = createGenericContext<LoaderContext>();
@@ -43,7 +43,7 @@ const Loader = ({ children }: GenericContextProviderProps) => {
 	const [, setUrlInPath] = useState<string>();
 
 	const handleJSON = useCallback(
-		(json: EditorJson) => {
+		(json: EditorJson, onLoadSuccess?: () => void) => {
 			const type = json.metadata.type;
 
 			switch (type) {
@@ -52,7 +52,8 @@ const Loader = ({ children }: GenericContextProviderProps) => {
 						openLoadFileDialog({
 							data: json,
 							validVersion: json.metadata.version === JSON_VERSION,
-							yaptideEditor
+							yaptideEditor,
+							onLoadSuccess
 						});
 
 					break;
@@ -66,7 +67,7 @@ const Loader = ({ children }: GenericContextProviderProps) => {
 	);
 
 	const loadData = useCallback(
-		(dataArray: unknown[]) => {
+		(dataArray: unknown[], onLoadSuccess?: () => void) => {
 			const loadedResults = dataArray.filter(isFullSimulationData);
 
 			if (loadedResults.length === 0) console.info('No results data found in loaded data');
@@ -82,7 +83,7 @@ const Loader = ({ children }: GenericContextProviderProps) => {
 				.find(isEditorJson);
 
 			if (loadedEditor && yaptideEditor) {
-				handleJSON(loadedEditor);
+				handleJSON(loadedEditor, onLoadSuccess);
 			}
 		},
 		[yaptideEditor, handleJSON, setLocalResultsSimulationData, setResultsSimulationData]
@@ -106,11 +107,11 @@ const Loader = ({ children }: GenericContextProviderProps) => {
 	);
 
 	const loadFromJson = useCallback(
-		(rawJson: object | null) => {
+		(rawJson: object | null, onLoadSuccess?: () => void) => {
 			if (Array.isArray(rawJson)) {
-				loadData(rawJson);
+				loadData(rawJson, onLoadSuccess);
 			} else {
-				loadData([rawJson]);
+				loadData([rawJson], onLoadSuccess);
 			}
 		},
 		[loadData]

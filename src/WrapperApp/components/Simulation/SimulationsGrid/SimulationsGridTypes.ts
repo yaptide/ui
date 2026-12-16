@@ -16,7 +16,12 @@ import {
 	StatusState
 } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
+import {
+	SimulationListQueryState,
+	SimulationStatusFilter
+} from '../SimulationList/SimulationListHelpers';
 import { PageNavigationProps, PageParamProps } from '../SimulationPanelBar';
+import { SimulationViewMode } from '../SimulationViewSwitcher';
 
 export interface SimulationConfig {
 	shouldConnect: boolean;
@@ -29,9 +34,19 @@ export interface SimulationConfig {
 
 export interface SimulationsGridProps {
 	goToResults?: () => void;
+	goToEditor?: () => void;
 	setInputFiles: (inputFiles: SimulationInputFiles | undefined, title?: string) => void;
 	setShowInputFilesEditor: (show: boolean) => void;
 	simulator: SimulatorType;
+	viewMode?: SimulationViewMode;
+	queryState?: SimulationListQueryState;
+	setQueryState?: React.Dispatch<React.SetStateAction<SimulationListQueryState>>;
+}
+
+export interface SimulationsFilterBarProps {
+	statusFilter: SimulationStatusFilter;
+	handleStatusFilterChange: (statusFilter: SimulationStatusFilter) => void;
+	simulationsCount?: number;
 }
 
 export interface SimulationHandlers {

@@ -1,14 +1,18 @@
 import FolderOffIcon from '@mui/icons-material/FolderOff';
-import { Box, CircularProgress, GridProps, Theme, Typography, useTheme } from '@mui/material';
+import { Box, CircularProgress, GridProps, Typography, useTheme } from '@mui/material';
 
 import { SimulatorType } from '../../../types/RequestTypes';
 import { JobStatusData, SimulationInfo, SimulationInputFiles } from '../../../types/ResponseTypes';
 import SimulationCard from './SimulationCard/SimulationCard';
+import { SimulationListFilters } from './SimulationList/SimulationListFilters';
+import { SimulationListView } from './SimulationList/SimulationListView';
 import {
 	PageNavigationProps,
 	PageParamProps,
 	SimulationPaginationFooter
 } from './SimulationPanelBar';
+import { SimulationsFilterBarProps } from './SimulationsGrid/SimulationsGridTypes';
+import { SimulationViewMode } from './SimulationViewSwitcher';
 
 type SimulationCardGridProps = {
 	simulations?: JobStatusData[];
@@ -17,6 +21,7 @@ type SimulationCardGridProps = {
 	handleDelete?: (jobId: string) => void;
 	handleCancel?: (jobId: string) => void;
 	handleRefresh?: (jobId: string) => void;
+	goToEditor?: () => void;
 } & GridProps;
 
 export function SimulationCardGrid({
@@ -25,7 +30,8 @@ export function SimulationCardGrid({
 	handleDelete,
 	handleCancel,
 	handleRefresh,
-	handleShowInputFiles
+	handleShowInputFiles,
+	goToEditor
 }: SimulationCardGridProps) {
 	const theme = useTheme();
 
@@ -44,6 +50,7 @@ export function SimulationCardGrid({
 				simulations.length ? (
 					simulations.map(simulation => (
 						<SimulationCard
+							key={simulation.jobId}
 							simulationStatus={simulation}
 							loadResults={
 								handleLoadResults &&
@@ -53,6 +60,7 @@ export function SimulationCardGrid({
 							handleCancel={handleCancel}
 							handleRefresh={handleRefresh}
 							showInputFiles={handleShowInputFiles}
+							goToEditor={goToEditor}
 						/>
 					))
 				) : (
@@ -91,15 +99,48 @@ export function SimulationCardGrid({
 
 type PaginatedCardGridProps = {
 	pageData: PageParamProps & PageNavigationProps;
+	filterBarData?: SimulationsFilterBarProps;
+	viewMode?: SimulationViewMode;
 } & Omit<SimulationCardGridProps, 'layout'>;
 
 export function PaginatedSimulationCardGrid({
 	pageData,
+	filterBarData,
+	viewMode = 'grid',
 	...simulationCardGridProps
 }: PaginatedCardGridProps) {
+	const hasActiveFilter = Boolean(filterBarData && filterBarData.statusFilter !== 'all');
+
 	return (
 		<Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
-			<SimulationCardGrid {...simulationCardGridProps} />
+			{filterBarData && (
+				<SimulationListFilters
+					statusFilter={filterBarData.statusFilter}
+					onStatusFilterChange={filterBarData.handleStatusFilterChange}
+					totalCount={filterBarData.simulationsCount}
+					displayedCount={simulationCardGridProps.simulations?.length}
+					pageIdx={pageData.pageIdx}
+					pageSize={pageData.pageSize}
+				/>
+			)}
+			{viewMode === 'list' ? (
+				<SimulationListView
+					{...simulationCardGridProps}
+					orderBy={pageData.orderBy}
+					orderType={pageData.orderType}
+					onOrderChange={(nextOrderType, nextOrderBy) =>
+						pageData.handleOrderChange(nextOrderType, nextOrderBy, pageData.pageSize)
+					}
+					hasActiveFilter={hasActiveFilter}
+					onResetFilter={
+						filterBarData
+							? () => filterBarData.handleStatusFilterChange('all')
+							: undefined
+					}
+				/>
+			) : (
+				<SimulationCardGrid {...simulationCardGridProps} />
+			)}
 			<SimulationPaginationFooter {...pageData} />
 		</Box>
 	);
