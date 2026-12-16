@@ -12,6 +12,7 @@ interface SimulationCardContentProps {
 	formatedStartDate: string;
 	simulationStatus: Omit<JobUnknownStatus & SimulationInfo, never>;
 	highlightColor: string;
+	highlightContrastColor: string;
 }
 
 function simulationProgress(totals: TaskTotals | undefined): number {
@@ -71,7 +72,8 @@ export const SimulationCardContent = ({
 	formatedEndDate,
 	formatedStartDate,
 	simulationStatus,
-	highlightColor
+	highlightColor,
+	highlightContrastColor
 }: SimulationCardContentProps) => {
 	const totals = taskTotals(simulationStatus);
 
@@ -90,7 +92,7 @@ export const SimulationCardContent = ({
 					label={
 						simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
 					}
-					sx={{ backgroundColor: highlightColor, color: 'white' }}
+					sx={{ backgroundColor: highlightColor, color: highlightContrastColor }}
 				/>
 				{totals && (
 					<>

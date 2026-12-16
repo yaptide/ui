@@ -1,7 +1,7 @@
 import { createTheme } from '@mui/material';
-import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
+import { styled, StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { SnackbarProvider } from 'notistack';
+import { MaterialDesignContent, SnackbarProvider } from 'notistack';
 import { cloneElement, JSX, ReactElement, useMemo } from 'react';
 import * as THREE from 'three';
 
@@ -60,6 +60,25 @@ function ServiceTree({ services, children }: { services: ReactElement[]; childre
 	}, children);
 }
 
+const SnackbarContent = styled(MaterialDesignContent)(({ theme }) => ({
+	'&.notistack-MuiContent-success': {
+		backgroundColor: theme.palette.success.main,
+		color: theme.palette.success.contrastText
+	},
+	'&.notistack-MuiContent-error': {
+		backgroundColor: theme.palette.error.main,
+		color: theme.palette.error.contrastText
+	},
+	'&.notistack-MuiContent-info': {
+		backgroundColor: theme.palette.info.main,
+		color: theme.palette.info.contrastText
+	},
+	'&.notistack-MuiContent-warning': {
+		backgroundColor: theme.palette.warning.main,
+		color: theme.palette.warning.contrastText
+	}
+}));
+
 const ROVING_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 
 function App() {
@@ -76,13 +95,31 @@ function App() {
 						default: prefersDarkMode ? '#101010' : '#ddd'
 					},
 					primary: {
-						main: '#248c5e'
+						main: prefersDarkMode ? '#2EB376' : '#1E734C',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					secondary: {
-						main: prefersDarkMode ? '#b098da' : '#8261c3'
+						main: prefersDarkMode ? '#C4A9F2' : '#674D99',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					},
 					accordion: {
 						main: prefersDarkMode ? '#343434' : '#e9e9e9'
+					},
+					error: {
+						main: prefersDarkMode ? '#F23636' : '#B32828',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
+					},
+					success: {
+						main: prefersDarkMode ? '#3EA642' : '#1B7345',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
+					},
+					info: {
+						main: prefersDarkMode ? '#0288D1' : '#0A5899',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
+					},
+					warning: {
+						main: prefersDarkMode ? '#E68A00' : '#8F4E00',
+						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
 					}
 				},
 				typography: {
@@ -129,7 +166,15 @@ function App() {
 				<ConfigProvider />,
 				<StyledEngineProvider injectFirst />,
 				<ThemeProvider theme={theme} />,
-				<SnackbarProvider maxSnack={3} />,
+				<SnackbarProvider
+					maxSnack={3}
+					Components={{
+						success: SnackbarContent,
+						error: SnackbarContent,
+						info: SnackbarContent,
+						warning: SnackbarContent
+					}}
+				/>,
 				<KeycloakAuth />,
 				<Store />,
 				<Geant4DatasetContextProvider />,

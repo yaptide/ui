@@ -152,7 +152,7 @@ export default function SimulatorControls(props: SimulationControlsProps) {
 				) : (
 					<CircularProgress
 						size={16}
-						sx={{ color: 'white', width: '100%' }}
+						sx={{ color: 'primary.contrastText', width: '100%' }}
 					/>
 				)}
 			</Button>

@@ -37,6 +37,7 @@ export default function SimulationCard({
 	const [disableLoadJson, setDisableLoadJson] = useState(false);
 	const {
 		statusColor,
+		statusContrastColor,
 		onClickLoadResults,
 		onClickInputFiles,
 		onClickShowError,
@@ -72,6 +73,10 @@ export default function SimulationCard({
 		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
 	);
 
+	const highlightContrastColor = statusContrastColor(
+		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
+	);
+
 	return (
 		<Card
 			sx={{
@@ -100,6 +105,7 @@ export default function SimulationCard({
 				formatedStartDate={formatDateTime(startDate)}
 				simulationStatus={simulationStatus}
 				highlightColor={highlightColor}
+				highlightContrastColor={highlightContrastColor}
 			/>
 			<SimulationCardActions
 				simulationStatus={simulationStatus}
