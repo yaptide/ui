@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
+import * as File from '../util/File';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { buildDiagnosticsReport } from './report';
 import { rootErrorHandlers } from './rootErrorHandlers';
@@ -38,6 +39,37 @@ describe('AppErrorBoundary', () => {
 
 		expect(entry).toMatchObject({ kind: 'error', level: 'fatal', name: 'react' });
 		expect(String(entry.attributes?.componentStack)).toContain('Broken');
+	});
+
+	it('saves the diagnostics as a file when the clipboard is not available', async () => {
+		const saveString = jest.spyOn(File, 'saveString').mockImplementation(() => undefined);
+		render(
+			<AppErrorBoundary>
+				<Broken />
+			</AppErrorBoundary>
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }));
+
+		expect(await screen.findByText(/saved as a file/)).toBeTruthy();
+		expect(saveString).toHaveBeenCalledWith(
+			expect.stringContaining('"recentEvents"'),
+			expect.stringMatching(/^yaptide-diagnostics-.+\.json$/)
+		);
+	});
+
+	it('logs the component stack to the console', () => {
+		render(
+			<AppErrorBoundary>
+				<Broken />
+			</AppErrorBoundary>,
+			{ onCaughtError: rootErrorHandlers.onCaughtError }
+		);
+
+		expect(console.error).toHaveBeenCalledWith(
+			expect.any(Error),
+			expect.stringContaining('Broken')
+		);
 	});
 
 	it('renders its children when nothing fails', () => {

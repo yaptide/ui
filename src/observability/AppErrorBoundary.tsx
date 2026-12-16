@@ -1,18 +1,28 @@
 import { Alert, AlertTitle, Box, Button, Stack, Typography } from '@mui/material';
 import { Component, ReactNode, useState } from 'react';
 
+import { saveString } from '../util/File';
 import { buildDiagnosticsReport, reportToJson } from './report';
 import { describeError, getSessionId } from './telemetry';
 
 export function AppErrorFallback({ error }: { error: unknown }) {
-	const [copied, setCopied] = useState<boolean | undefined>();
+	const [outcome, setOutcome] = useState<'copied' | 'saved' | 'failed' | undefined>();
 
 	const copyReport = async () => {
+		const report = reportToJson(buildDiagnosticsReport());
+
 		try {
-			await navigator.clipboard.writeText(reportToJson(buildDiagnosticsReport()));
-			setCopied(true);
+			await navigator.clipboard.writeText(report);
+			setOutcome('copied');
+
+			return;
+		} catch {}
+
+		try {
+			saveString(report, `yaptide-diagnostics-${getSessionId()}.json`);
+			setOutcome('saved');
 		} catch {
-			setCopied(false);
+			setOutcome('failed');
 		}
 	};
 
@@ -63,8 +73,10 @@ export function AppErrorFallback({ error }: { error: unknown }) {
 					<Typography
 						variant='caption'
 						role='status'>
-						{copied === true && 'Copied to the clipboard.'}
-						{copied === false && 'Could not copy to the clipboard.'}
+						{outcome === 'copied' && 'Copied to the clipboard.'}
+						{outcome === 'saved' &&
+							'The clipboard is not available, so the diagnostics were saved as a file.'}
+						{outcome === 'failed' && 'Could not copy or save the diagnostics.'}
 					</Typography>
 				</Stack>
 			</Alert>

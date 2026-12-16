@@ -20,7 +20,7 @@ export const rootErrorHandlers: Pick<
 			level: 'fatal',
 			attributes: { componentStack: componentStack(errorInfo) }
 		});
-		console.error(error);
+		console.error(error, errorInfo.componentStack);
 	},
 	onUncaughtError: (error, errorInfo) => {
 		captureError(error, {
@@ -29,7 +29,7 @@ export const rootErrorHandlers: Pick<
 			handled: false,
 			attributes: { componentStack: componentStack(errorInfo) }
 		});
-		console.error(error);
+		console.error(error, errorInfo.componentStack);
 	},
 	// React recovered on its own (e.g. a hydration mismatch); worth knowing, not an error
 	onRecoverableError: error => {

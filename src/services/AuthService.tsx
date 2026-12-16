@@ -105,8 +105,6 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 			user?.username,
 			tokenParsed?.preferred_username,
 			tokenParsed?.name,
-			tokenParsed?.given_name,
-			tokenParsed?.family_name,
 			tokenParsed?.email
 		]);
 	}, [user, tokenParsed]);

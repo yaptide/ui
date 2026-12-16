@@ -2,7 +2,7 @@ import { Button, Stack } from '@mui/material';
 import { SnackbarKey, useSnackbar } from 'notistack';
 import { ReactNode, useEffect } from 'react';
 
-import { setConsent } from './consent';
+import { setConsent, subscribeConsent } from './consent';
 import { getRemoteReportingStatus } from './telemetry';
 
 export const CONSENT_PROMPT_MESSAGE =
@@ -49,7 +49,12 @@ export function TelemetryConsentPrompt({ children }: { children?: ReactNode }) {
 			)
 		});
 
+		const unsubscribe = subscribeConsent(state => {
+			if (state !== 'unset') closeSnackbar(key);
+		});
+
 		return () => {
+			unsubscribe();
 			closeSnackbar(key);
 		};
 	}, [enqueueSnackbar, closeSnackbar]);

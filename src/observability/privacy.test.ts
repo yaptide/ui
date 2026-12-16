@@ -95,6 +95,18 @@ describe('scrubText', () => {
 		);
 	});
 
+	it('removes registered values only as whole words', () => {
+		setRedactedValues(['Max', 'Łukasz']);
+
+		expect(scrubText('Max: Maximum call stack size exceeded')).toBe(
+			`${REDACTED}: Maximum call stack size exceeded`
+		);
+
+		expect(scrubText('user_max, Łukaszowi, łukasz')).toBe(
+			`user_${REDACTED}, Łukaszowi, ${REDACTED}`
+		);
+	});
+
 	it('treats registered values literally, not as patterns', () => {
 		setRedactedValues(['a.b*c']);
 

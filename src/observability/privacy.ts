@@ -25,7 +25,8 @@ let redactedValues: string[] = [];
 
 /**
  * Values that must never leave the browser, for example the logged-in username.
- * Values shorter than 3 characters are ignored, so they do not blank out ordinary words.
+ * They are replaced only as whole words, and values shorter than 3 characters are ignored,
+ * so they do not blank out parts of ordinary words.
  */
 export function setRedactedValues(values: ReadonlyArray<string | null | undefined>) {
 	redactedValues = values.filter(
@@ -61,7 +62,10 @@ export function scrubText(text: string): string {
 		.replace(EMAIL, REDACTED);
 
 	for (const value of redactedValues) {
-		const pattern = new RegExp(escapeRegExp(value), 'gi');
+		const pattern = new RegExp(
+			`(?<![\\p{L}\\p{N}])${escapeRegExp(value)}(?![\\p{L}\\p{N}])`,
+			'giu'
+		);
 
 		result = result
 			.split(PLACEHOLDERS)

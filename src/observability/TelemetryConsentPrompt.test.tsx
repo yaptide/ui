@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SnackbarProvider } from 'notistack';
 
-import { getConsent, setConsent } from './consent';
+import { CONSENT_STORAGE_KEY, getConsent, setConsent } from './consent';
 import type { TelemetrySink } from './sink';
 import { initTelemetry, resetTelemetry, whenSinkSettled } from './telemetry';
 import { CONSENT_PROMPT_MESSAGE, TelemetryConsentPrompt } from './TelemetryConsentPrompt';
@@ -47,6 +47,19 @@ describe('TelemetryConsentPrompt', () => {
 		fireEvent.click(await screen.findByRole('button', { name: 'No thanks' }));
 
 		expect(getConsent()).toBe('denied');
+	});
+
+	it('closes when the choice is made in another tab', async () => {
+		initTelemetry({ config: CONFIG, sinkFactory: jest.fn() });
+		renderPrompt();
+		await screen.findByText(CONSENT_PROMPT_MESSAGE);
+
+		window.localStorage.setItem(CONSENT_STORAGE_KEY, 'denied');
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: CONSENT_STORAGE_KEY }));
+		});
+
+		await waitFor(() => expect(screen.queryByText(CONSENT_PROMPT_MESSAGE)).toBeNull());
 	});
 
 	it('does not ask without a DSN', () => {
