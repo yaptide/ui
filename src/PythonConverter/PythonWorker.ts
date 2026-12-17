@@ -16,6 +16,12 @@ export interface ZoneValidationResult {
 	outside_world: string[];
 }
 
+/** Names of sibling figures that overlap and of figures sticking out of their parent, found by the converter. */
+export interface HierarchyValidationResult {
+	overlaps: [string, string][];
+	outside_parent: [string, string][];
+}
+
 export interface PythonWorker {
 	initPyodide: (onReady: () => void) => void;
 	close: () => void;
@@ -29,6 +35,7 @@ export interface PythonWorker {
 	detectSimulators: (files: Record<string, string>) => unknown;
 	requiredInputFiles: () => unknown;
 	validateZones: (editorJson: EditorJson) => ZoneValidationResult;
+	validateHierarchy: (editorJson: EditorJson) => HierarchyValidationResult;
 }
 
 const pythonCheckConverterCode = `
@@ -134,6 +141,18 @@ print(micropip.list())
 		);
 
 		return toJsAndDestroy(this.validateZonesInPython!(editorJson)) as ZoneValidationResult;
+	}
+
+	private validateHierarchyInPython?: (editorJson: object) => PyProxy;
+
+	validateHierarchy(editorJson: object) {
+		this.validateHierarchyInPython ??= self.pyodide.runPython(
+			'from converter.api import validate_hierarchy\nlambda editor_json: validate_hierarchy(editor_json.to_py())'
+		);
+
+		return toJsAndDestroy(
+			this.validateHierarchyInPython!(editorJson)
+		) as HierarchyValidationResult;
 	}
 }
 

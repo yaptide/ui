@@ -125,8 +125,10 @@ function EditorSidebarTabTreeElement(props: TreeElement & { editor: YaptideEdito
 				<Stack
 					direction='row'
 					spacing={1}
+					useFlexGap
 					sx={{
 						alignItems: 'center',
+						flexWrap: 'wrap',
 						marginBottom: theme.spacing(1)
 					}}>
 					{props.add.map(add => (

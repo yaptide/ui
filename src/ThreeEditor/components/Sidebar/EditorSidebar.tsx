@@ -272,6 +272,7 @@ function getGeometryTabElements(
 			title: 'Hierarchy',
 			add: btnProps['Figures'],
 			sources: sources.figures,
+			actions: <CheckOverlapsButton editor={editor} />,
 			tree: (
 				<SidebarTreeList
 					editor={editor}
