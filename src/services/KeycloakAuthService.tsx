@@ -5,14 +5,26 @@ import { useConfig } from '../config/ConfigService';
 import KeycloakProvider from '../util/keycloak/KeycloakProvider';
 import { useKeycloak } from '../util/keycloak/useKeycloak';
 import { createSubstituteContext, GenericContextProviderProps } from './GenericContext';
+import { resolveKeycloakConfig } from './keycloakConfig';
 
-const keycloakParams = {
-	url: `${process.env.REACT_APP_KEYCLOAK_BASE_URL ?? 'https://localhost:8080'}/auth/`,
-	realm: `${process.env.REACT_APP_KEYCLOAK_REALM ?? 'master'}`,
-	clientId: `${process.env.REACT_APP_KEYCLOAK_CLIENT_ID ?? 'my-client'}`
-};
+function createKeycloakInstance(): Keycloak | undefined {
+	const result = resolveKeycloakConfig({
+		baseUrl: process.env.REACT_APP_KEYCLOAK_BASE_URL,
+		realm: process.env.REACT_APP_KEYCLOAK_REALM,
+		clientId: process.env.REACT_APP_KEYCLOAK_CLIENT_ID
+	});
 
-const authInstance = new Keycloak(keycloakParams) as any;
+	switch (result.status) {
+		case 'disabled':
+			return undefined;
+		case 'incomplete':
+			throw new Error(result.message);
+		case 'configured':
+			return new Keycloak(result.config);
+	}
+}
+
+const authInstance = createKeycloakInstance() as any;
 
 const initOptions = {
 	pkceMethod: 'S256',
@@ -37,7 +49,7 @@ const [useKeycloakAuth, KeycloakAuthContextProvider] =
 	createSubstituteContext<KeycloakAuthContext>(useKeycloak);
 
 const KeycloakAuth = ({ children }: GenericContextProviderProps) => {
-	const { altAuth } = useConfig();
+	const { ssoEnabled } = useConfig();
 	const proxyContextProvider = useCallback(
 		(children: ReactNode) => (
 			<KeycloakAuthContextProvider
@@ -50,7 +62,7 @@ const KeycloakAuth = ({ children }: GenericContextProviderProps) => {
 		[]
 	);
 
-	return altAuth ? (
+	return ssoEnabled && authInstance ? (
 		<KeycloakProvider
 			client={authInstance}
 			initOptions={initOptions}>
