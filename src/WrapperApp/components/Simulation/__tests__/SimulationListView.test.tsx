@@ -25,6 +25,7 @@ jest.mock('../SimulationCard/SimulationCardHelpers', () => ({
 	__esModule: true,
 	default: () => ({
 		statusColor: () => 'success.main',
+		statusContrastColor: () => 'success.contrastText',
 		onClickLoadResults: mockOnClickLoadResults,
 		onClickInputFiles: mockOnClickInputFiles,
 		onClickShowError: mockOnClickShowError,
