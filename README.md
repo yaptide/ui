@@ -23,12 +23,12 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 ## Observability
 
-The app records errors, logs, metrics (such as Web Vitals) and spans through `src/observability`. Code calls `captureError`, `log`, `recordMetric`, `measure` and `startTimer` from there, never a vendor SDK.
+The app records errors, logs, metrics (Web Vitals, conversion and loading times, HTTP errors, simulation outcomes) and spans through `src/observability`. Code calls `captureError`, `log`, `recordMetric`, `measure` and `startTimer` from there, never a vendor SDK.
 
 - **Always on, local only.** Everything is kept in an in-memory buffer of the current page load. It leaves the browser only when the user exports it.
 - **Remote reporting is optional.** Set a DSN of a Sentry-compatible server, for example self-hosted [GlitchTip](https://glitchtip.com/) or Sentry, at build time. Without a DSN the app sends nothing and does not download the SDK.
 - **Opt-in.** With a DSN, the app asks the user once and sends reports only after they agree. A choice made in one tab applies to all tabs. It does not ask when the browser sends Global Privacy Control or Do Not Track.
-- **Scrubbed.** Reports carry no user data, cookies, headers other than the browser's user agent (to tell browser-specific errors apart) or project content, and no console output or clicked elements. Query strings are removed from the URLs the app knows about (page, requests, breadcrumbs, messages). E-mails, tokens and the username are removed from messages, and messages are cut to 1000 characters.
+- **Scrubbed.** Reports carry no user data, cookies, headers other than the browser's user agent (to tell browser-specific errors apart) or project content, and no console output or clicked elements. Query strings are removed from the URLs the app knows about (page, requests, breadcrumbs) and from full URLs in messages; in relative paths quoted in messages only secret parameters, such as tokens, are removed. E-mails, tokens and the username are removed from messages, and messages are cut to 1000 characters. Converter errors are sent without the quoted names and values of the project.
 - **IP addresses.** The browser's IP address reaches the server with every request. Turn off IP storage in the server: in GlitchTip and Sentry, enable *Prevent Storing of IP Addresses* (or *Data Scrubber* and *Use Default Scrubbers*) in the project settings.
 
 | Variable | Default | Meaning |
