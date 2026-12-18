@@ -215,7 +215,7 @@
 		"lint-staged": "^17.7.0",
 		"prettier": "3.10.2",
 		"react-app-rewired": "^2.2.1",
-		"selenium-webdriver": "^4.54.0"
+		"selenium-webdriver": "^4.55.0"
 	},
 	"lint-staged": {
 		"*.{ts,tsx,js,jsx}": [
