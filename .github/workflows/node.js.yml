@@ -51,8 +51,8 @@ jobs:
         with:
           max_attempts: 2
           retry_on: error
-          timeout_seconds: 600
-          command: npm test -- --runInBand
+          timeout_seconds: 240
+          command: npm test	
 
   deploy-to-github-registry:
     needs: [build_and_test]
