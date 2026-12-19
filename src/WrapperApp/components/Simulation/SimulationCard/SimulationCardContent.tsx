@@ -12,15 +12,16 @@ interface SimulationCardContentProps {
 	formatedStartDate: string;
 	simulationStatus: Omit<JobUnknownStatus & SimulationInfo, never>;
 	highlightColor: string;
+	highlightContrastColor: string;
 }
 
-function simulationProgress(totals: TaskTotals | undefined): number {
+export function simulationProgress(totals: TaskTotals | undefined): number {
 	if (!totals || totals.requestedPrimaries <= 0) return 0;
 
 	return Math.min(100, (totals.simulatedPrimaries / totals.requestedPrimaries) * 100);
 }
 
-function needsProgressBar(state: StatusState | undefined) {
+export function needsProgressBar(state: StatusState | undefined) {
 	return (
 		state === StatusState.RUNNING ||
 		state === StatusState.MERGING_QUEUED ||
@@ -71,7 +72,8 @@ export const SimulationCardContent = ({
 	formatedEndDate,
 	formatedStartDate,
 	simulationStatus,
-	highlightColor
+	highlightColor,
+	highlightContrastColor
 }: SimulationCardContentProps) => {
 	const totals = taskTotals(simulationStatus);
 
@@ -90,7 +92,7 @@ export const SimulationCardContent = ({
 					label={
 						simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
 					}
-					sx={{ backgroundColor: highlightColor, color: 'white' }}
+					sx={{ backgroundColor: highlightColor, color: highlightContrastColor }}
 				/>
 				{totals && (
 					<>

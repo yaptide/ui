@@ -16,6 +16,7 @@ interface SimulationCardHelpersProps {
 	loadResults: ((jobId: string | null) => void) | undefined;
 	setDisableLoadJson: React.Dispatch<React.SetStateAction<boolean>>;
 	showInputFiles: ((inputFiles?: SimulationInputFiles, title?: string) => void) | undefined;
+	goToEditor?: () => void;
 	simulationStatus: JobStatusData;
 	yaptideEditor: YaptideEditor | undefined;
 }
@@ -24,6 +25,7 @@ const SimulationCardHelpers = ({
 	loadResults,
 	setDisableLoadJson,
 	showInputFiles,
+	goToEditor,
 	simulationStatus,
 	yaptideEditor
 }: SimulationCardHelpersProps) => {
@@ -57,6 +59,29 @@ const SimulationCardHelpers = ({
 				return 'secondary.main';
 			default:
 				return '';
+		}
+	};
+
+	const statusContrastColor = (status?: StatusState) => {
+		switch (status) {
+			case StatusState.FAILED:
+				return 'error.contrastText';
+			case StatusState.RUNNING:
+				return 'info.contrastText';
+			case StatusState.COMPLETED:
+				return 'success.contrastText';
+			case StatusState.LOCAL:
+				return 'warning.contrastText';
+			case StatusState.MERGING_QUEUED:
+				return 'info.contrastText';
+			case StatusState.MERGING_RUNNING:
+				return 'info.contrastText';
+			case StatusState.CANCELED:
+				return 'common.white';
+			case StatusState.PENDING:
+				return 'secondary.contrastText';
+			default:
+				return 'common.white';
 		}
 	};
 
@@ -138,11 +163,12 @@ const SimulationCardHelpers = ({
 			return enqueueSnackbar('Could not load json file', { variant: 'error' });
 		}
 
-		loadFromJson(inputJson);
+		loadFromJson(inputJson, goToEditor);
 	};
 
 	return {
 		statusColor,
+		statusContrastColor,
 		onClickLoadResults,
 		onClickInputFiles,
 		onClickShowError,
