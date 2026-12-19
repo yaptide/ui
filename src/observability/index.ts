@@ -1,0 +1,22 @@
+export { AppErrorBoundary, AppErrorFallback } from './AppErrorBoundary';
+export { type ConsentState, getConsent, setConsent, subscribeConsent } from './consent';
+export type { MetricSummary, TelemetryAttributes, TelemetryEntry } from './diagnosticsBuffer';
+export { setRedactedValues } from './privacy';
+export { buildDiagnosticsReport, type DiagnosticsReport, reportToJson } from './report';
+export { rootErrorHandlers } from './rootErrorHandlers';
+export {
+	captureError,
+	describeError,
+	diagnostics,
+	getRemoteReportingStatus,
+	getSessionId,
+	incrementCounter,
+	initTelemetry,
+	log,
+	measure,
+	recordMetric,
+	type RemoteReportingStatus,
+	startTimer
+} from './telemetry';
+export { TelemetryConsentPrompt } from './TelemetryConsentPrompt';
+export { reportWebVitals } from './webVitals';

@@ -63,10 +63,22 @@ COPY --from=wheel-builder dist/*.whl public/libs/converter/dist/
 # Default deployment type can be overwritten by docker build --build-arg DEPLOYMENT=dev ...
 ARG DEPLOYMENT=prod
 
+# Optional error and performance reporting to a Sentry-compatible server (GlitchTip or Sentry).
+# Empty means the app reports nothing; see the Observability section of README.md.
+ARG SENTRY_DSN=""
+ARG TELEMETRY_ENVIRONMENT=""
+ARG TELEMETRY_TRACES_SAMPLE_RATE=""
+ARG TELEMETRY_TRACE_PROPAGATION_TARGETS=""
+
 RUN echo "Deploying for ${DEPLOYMENT}"
 
 # Build the app.
-RUN npx cross-env REACT_APP_DEPLOYMENT=${DEPLOYMENT} npm run build
+RUN npx cross-env "REACT_APP_DEPLOYMENT=${DEPLOYMENT}" \
+    "REACT_APP_SENTRY_DSN=${SENTRY_DSN}" \
+    "REACT_APP_TELEMETRY_ENVIRONMENT=${TELEMETRY_ENVIRONMENT}" \
+    "REACT_APP_TELEMETRY_TRACES_SAMPLE_RATE=${TELEMETRY_TRACES_SAMPLE_RATE}" \
+    "REACT_APP_TELEMETRY_TRACE_PROPAGATION_TARGETS=${TELEMETRY_TRACE_PROPAGATION_TARGETS}" \
+    npm run build
 
 # The step below is a JavaScript module that fixes a bug 
 # related to the paths of static assets in a React application. 
