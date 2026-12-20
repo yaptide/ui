@@ -132,6 +132,10 @@ export function createHttpTelemetry(
 	};
 
 	const afterResponse: AfterResponseHook = ({ request, options, response, retryCount }) => {
+		// 5xx are counted here, not in beforeError (which ky calls once, after the last attempt):
+		// AuthService rejects an error response with the Response itself, not an Error, and ky 2
+		// then skips beforeError. This hook runs after every attempt, so willRetry skips the
+		// attempts that ky will repeat and only the last one is counted.
 		if (
 			response.status < 500 ||
 			willRetry(request, response.status, options.retry, retryCount, retriesEveryStatus)
