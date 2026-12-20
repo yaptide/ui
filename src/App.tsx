@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material';
-import { styled, StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
+import { lighten, styled, StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { MaterialDesignContent, SnackbarProvider } from 'notistack';
 import { cloneElement, JSX, ReactElement, useMemo } from 'react';
@@ -80,6 +80,18 @@ const SnackbarContent = styled(MaterialDesignContent)(({ theme }) => ({
 	}
 }));
 
+// In dark mode MUI darkens contained button backgrounds on hover (palette.<color>.dark), which
+// breaks contrast with the dark contrastText — so there `dark` is lighter than `main`.
+const paletteColor = (isDark: boolean, darkMain: string, lightMain: string) => {
+	const main = isDark ? darkMain : lightMain;
+
+	return {
+		main,
+		contrastText: isDark ? '#101010' : '#FFFFFF',
+		...(isDark && { dark: lighten(main, 0.15) })
+	};
+};
+
 const ROVING_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 
 function App() {
@@ -95,33 +107,15 @@ function App() {
 					background: {
 						default: prefersDarkMode ? '#101010' : '#ddd'
 					},
-					primary: {
-						main: prefersDarkMode ? '#2EB376' : '#1E734C',
-						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
-					},
-					secondary: {
-						main: prefersDarkMode ? '#C4A9F2' : '#674D99',
-						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
-					},
+					primary: paletteColor(prefersDarkMode, '#2EB376', '#1E734C'),
+					secondary: paletteColor(prefersDarkMode, '#C4A9F2', '#674D99'),
 					accordion: {
 						main: prefersDarkMode ? '#343434' : '#e9e9e9'
 					},
-					error: {
-						main: prefersDarkMode ? '#F23636' : '#B32828',
-						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
-					},
-					success: {
-						main: prefersDarkMode ? '#3EA642' : '#1B7345',
-						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
-					},
-					info: {
-						main: prefersDarkMode ? '#0288D1' : '#0A5899',
-						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
-					},
-					warning: {
-						main: prefersDarkMode ? '#E68A00' : '#8F4E00',
-						contrastText: prefersDarkMode ? '#101010' : '#FFFFFF'
-					}
+					error: paletteColor(prefersDarkMode, '#F23636', '#B32828'),
+					success: paletteColor(prefersDarkMode, '#3EA642', '#1B7345'),
+					info: paletteColor(prefersDarkMode, '#0288D1', '#0A5899'),
+					warning: paletteColor(prefersDarkMode, '#E68A00', '#8F4E00')
 				},
 				typography: {
 					fontSize: 11
