@@ -245,6 +245,20 @@ describe('remote reporting', () => {
 			{ primaries: 10, outcome: 'ok' }
 		);
 	});
+
+	it('keeps metrics marked as not remote in the local buffer only', async () => {
+		const sink = fakeSink();
+		setConsent('granted');
+		initTelemetry({ config: CONFIG, sinkFactory: () => Promise.resolve(sink) });
+		await whenSinkSettled();
+
+		recordMetric('http.client.duration', 20, { unit: 'millisecond', remote: false });
+
+		expect(sink.recordMetric).not.toHaveBeenCalled();
+		expect(diagnostics.summaries()).toEqual([
+			expect.objectContaining({ name: 'http.client.duration', count: 1 })
+		]);
+	});
 });
 
 describe('captureError', () => {

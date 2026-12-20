@@ -5,6 +5,7 @@ import ky from 'ky';
 import vm from 'vm';
 
 import { createHttpTelemetry, normalizeRoute, statusClass } from './httpInstrumentation';
+import * as telemetry from './telemetry';
 import { diagnostics, resetTelemetry } from './telemetry';
 
 afterEach(() => resetTelemetry());
@@ -20,6 +21,7 @@ describe('normalizeRoute', () => {
 		['https://api.example/api/results/42', 'https://api.example/api/', '/results/:id'],
 		['https://api.example/files/0123456789abcdef0123', undefined, '/files/:id'],
 		['https://api.example/api', 'https://api.example/api', '/'],
+		['https://api.example/apiary/jobs', 'https://api.example/api', '/apiary/jobs'],
 		['/user/simulations?page=2', undefined, '/user/simulations']
 	])('%s (base %s) -> %s', (url, base, expected) => {
 		expect(normalizeRoute(url, base)).toBe(expected);
@@ -244,6 +246,42 @@ describe('createHttpTelemetry', () => {
 
 		expect(metric('http.client.error')).toBeUndefined();
 		expect(events()).toHaveLength(0);
+	});
+
+	it('sends only failed and slow requests to the server', async () => {
+		const recordMetric = jest.spyOn(telemetry, 'recordMetric');
+		const { api } = client(200, [500, JSON_BODY]);
+		const remoteOf = (call: number) => recordMetric.mock.calls[call][2]?.remote;
+
+		await api.get('jobs');
+		await expect(api.post('jobs')).rejects.toThrow();
+
+		expect(remoteOf(0)).toBe(false);
+		expect(remoteOf(1)).toBe(true);
+
+		recordMetric.mockRestore();
+	});
+
+	it('records a request aborted by the app as aborted, not failed', async () => {
+		const recordMetric = jest.spyOn(telemetry, 'recordMetric');
+		const abort = Object.assign(new Error('The operation was aborted.'), {
+			name: 'AbortError'
+		});
+		const { api } = client(abort);
+
+		await expect(api.get('jobs/direct')).rejects.toThrow();
+
+		expect(recordMetric).toHaveBeenCalledWith(
+			'http.client.duration',
+			expect.any(Number),
+			expect.objectContaining({
+				attributes: expect.objectContaining({ status_class: 'aborted' }),
+				remote: false
+			})
+		);
+		expect(metric('http.client.error')).toBeUndefined();
+
+		recordMetric.mockRestore();
 	});
 
 	it('logs a request that got no response once and keeps the error', async () => {

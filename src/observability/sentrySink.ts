@@ -1,7 +1,7 @@
 import type { Breadcrumb } from '@sentry/browser';
 
 import type { TelemetryConfig } from './config';
-import { scrubUrl, scrubValue, stripProjectValues, summarizeMessage } from './privacy';
+import { scrubUrl, scrubValue, summarizeMessage } from './privacy';
 import type { TelemetrySink } from './sink';
 
 const PAGE_LOAD_WINDOW_MS = 5000;
@@ -25,13 +25,21 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 	return scrubValue({ ...breadcrumb, data });
 }
 
-/** A copy of the error whose message keeps its wording, but not the project's values. */
-export function withoutProjectValues(error: unknown): unknown {
-	if (!(error instanceof Error)) return stripProjectValues(String(error));
+const EXCEPTION_TYPE = /(?:^|\s)([A-Z][\w.]*(?:Error|Exception|Warning)):/g;
 
-	const copy = new Error(stripProjectValues(error.message));
+const exceptionType = (message: string) =>
+	Array.from(summarizeMessage(message).matchAll(EXCEPTION_TYPE)).at(-1)?.[1];
+
+/**
+ * A copy of the error with only its exception type as the message: such messages can name
+ * the project's figures, zones or filters, quoted or not, so none of their text is sent.
+ */
+export function withoutProjectValues(error: unknown): unknown {
+	if (!(error instanceof Error)) return exceptionType(String(error)) ?? 'Error';
+
+	const copy = new Error(exceptionType(error.message) ?? error.name);
 	copy.name = error.name;
-	copy.stack = error.stack?.replace(error.message, copy.message);
+	copy.stack = error.stack?.replace(error.message, () => copy.message);
 
 	return copy;
 }

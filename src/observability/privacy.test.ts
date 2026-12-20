@@ -142,6 +142,12 @@ describe('stripProjectValues', () => {
 		);
 	});
 
+	it('does not take an apostrophe inside a word for a quote', () => {
+		expect(stripProjectValues("ValueError: Can't find filter 'Protons' in zone")).toBe(
+			"ValueError: Can't find filter … in zone"
+		);
+	});
+
 	it('reduces a Python traceback to its last line first', () => {
 		expect(
 			stripProjectValues(

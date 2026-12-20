@@ -124,20 +124,23 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			?.split(' ')[1];
 		this.numPrimaries[jobId] = rawNumPrimaries ? parseInt(rawNumPrimaries, 10) : 0;
 
-		worker.init().then(async () => {
-			if (geant4DatasetType && geant4DatasetType === Geant4DatasetsType.FULL) {
-				await worker.loadDeps();
-			} else {
-				await worker.loadDepsLazy();
-			}
+		worker
+			.init()
+			.then(async () => {
+				if (geant4DatasetType && geant4DatasetType === Geant4DatasetsType.FULL) {
+					await worker.loadDeps();
+				} else {
+					await worker.loadDepsLazy();
+				}
 
-			// @ts-ignore
-			await worker.includeFile('geometry.gdml', simData['geometry.gdml']);
-			// @ts-ignore
-			await worker.includeFile('run.mac', simData['run.mac']);
+				// @ts-ignore
+				await worker.includeFile('geometry.gdml', simData['geometry.gdml']);
+				// @ts-ignore
+				await worker.includeFile('run.mac', simData['run.mac']);
 
-			worker.start();
-		});
+				worker.start();
+			})
+			.catch(() => undefined);
 
 		return { jobId, message: '' };
 	}

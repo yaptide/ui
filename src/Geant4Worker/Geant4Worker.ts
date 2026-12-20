@@ -141,7 +141,8 @@ export default class Geant4Worker {
 						area: 'geant4',
 						attributes: {
 							stage: this.state === StatusState.RUNNING ? 'simulation' : 'setup'
-						}
+						},
+						projectData: true
 					});
 					this.simulationTimer?.end('error', { primaries: this.simulatedPrimaries });
 
@@ -171,6 +172,8 @@ export default class Geant4Worker {
 			// a worker that failed to start will not answer, so nothing waits for it forever;
 			// after start an uncaught error does not stop the worker, which may still finish
 			if (!this.isInitialized) {
+				this.state = StatusState.FAILED;
+				this.endTime = Date.now();
 				Object.values(this.resolvers).forEach(({ reject }) => reject(error));
 				this.resolvers = {};
 			}

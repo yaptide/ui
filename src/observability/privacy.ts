@@ -115,7 +115,10 @@ export function summarizeMessage(text: string): string {
 
 const MAX_STRIPPED_LENGTH = 300;
 // innermost quoted or bracketed parts, e.g. `'Box 1'`, `[<Filter name=...>]`, `{'x': 1}`
-const QUOTED_OR_BRACKETED = /'[^'\n]*'|"[^"\n]*"|\[[^[\]]*\]|\{[^{}]*\}|\([^()]*\)|<[^<>]*>/g;
+const QUOTED_OR_BRACKETED = new RegExp(
+	String.raw`(?<![\p{L}\p{N}])'[^'\n]*'|"[^"\n]*"|\[[^[\]]*\]|\{[^{}]*\}|\([^()]*\)|<[^<>]*>`,
+	'gu'
+);
 
 /**
  * A message without the values it quotes: what is in quotes or brackets is replaced by `…`,

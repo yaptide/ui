@@ -219,13 +219,16 @@ describe('scrubBreadcrumb', () => {
 });
 
 describe('withoutProjectValues', () => {
-	it('sends converter errors without the values of the project', async () => {
+	it('sends converter errors with only their exception type', async () => {
 		const sink = await createSentrySink(CONFIG, 'session-1');
-		const error = new Error("No scoring filter with uuid 1 in [Filter(name='Protons')]");
+		const error = new Error(
+			'Traceback (most recent call last):\n  File "transformation_card.py", line 43\nValueError: Transformation name MyBox is longer than 30 characters'
+		);
 		error.name = 'PythonError';
+		error.stack = `PythonError: ${error.message}\n    at convertJSON (worker.js:1:1)`;
 
 		sink.captureError(error, {
-			level: 'error',
+			level: 'warning',
 			area: 'converter',
 			handled: true,
 			projectData: true
@@ -233,13 +236,27 @@ describe('withoutProjectValues', () => {
 
 		const sent = (Sentry.captureException as jest.Mock).mock.calls.at(-1)[0] as Error;
 		expect(sent.name).toBe('PythonError');
-		expect(sent.message).toBe('No scoring filter with uuid 1 in …');
-		expect(sent.stack).not.toContain('Protons');
+		expect(sent.message).toBe('ValueError');
+		expect(sent.stack).toBe('PythonError: ValueError\n    at convertJSON (worker.js:1:1)');
 		// the original stays whole for the local buffer
-		expect(error.message).toContain('Protons');
+		expect(error.message).toContain('MyBox');
 	});
 
-	it('handles values that are not errors', () => {
-		expect(withoutProjectValues("missing 'Box'")).toBe('missing …');
+	it('does not put the message back into the stack when it contains $&', () => {
+		const error = new Error("KeyError: 'Box $& 1'");
+		error.stack = `Error: ${error.message}\n    at run`;
+
+		const sent = withoutProjectValues(error) as Error;
+
+		expect(sent.message).toBe('KeyError');
+		expect(sent.stack).not.toContain('Box');
+	});
+
+	it('falls back to the error name and handles values that are not errors', () => {
+		expect((withoutProjectValues(new RangeError("no zone 'Box'")) as Error).message).toBe(
+			'RangeError'
+		);
+		expect(withoutProjectValues("ValueError: missing 'Box'")).toBe('ValueError');
+		expect(withoutProjectValues('missing Box')).toBe('Error');
 	});
 });

@@ -112,6 +112,7 @@ const PythonConverter = (props: PythonConverterProps) => {
 		} catch (error) {
 			captureError(error, {
 				area: 'converter',
+				level: 'warning',
 				attributes: { stage: 'convert', simulator },
 				// Python errors quote the project's figures, filters and names
 				projectData: true

@@ -30,7 +30,8 @@ export function normalizeRoute(url: string, baseUrl?: string): string {
 				''
 			);
 
-			if (basePath && path.startsWith(basePath)) path = path.slice(basePath.length);
+			if (basePath && (path === basePath || path.startsWith(`${basePath}/`)))
+				path = path.slice(basePath.length);
 		}
 	} catch {
 		return 'unknown';
@@ -49,6 +50,11 @@ export function normalizeRoute(url: string, baseUrl?: string): string {
 export const statusClass = (status: number) => `${Math.floor(status / 100)}xx`;
 
 const now = () => performance.now();
+
+const SLOW_REQUEST_MS = 1000;
+
+const isAbortError = (error: unknown) =>
+	typeof error === 'object' && error !== null && (error as Error).name === 'AbortError';
 
 type Fetch = NonNullable<Options['fetch']>;
 
@@ -98,21 +104,27 @@ export function createHttpTelemetry(
 
 		try {
 			const response = await (fetchImpl ?? globalThis.fetch)(input, init);
+			const duration = now() - start;
 
-			recordMetric('http.client.duration', now() - start, {
+			recordMetric('http.client.duration', duration, {
 				unit: 'millisecond',
 				attributes: {
 					...attributes,
 					status: response.status,
 					status_class: statusClass(response.status)
-				}
+				},
+				remote: response.status >= 500 || duration >= SLOW_REQUEST_MS
 			});
 
 			return response;
 		} catch (error) {
-			recordMetric('http.client.duration', now() - start, {
+			const aborted = isAbortError(error);
+			const duration = now() - start;
+
+			recordMetric('http.client.duration', duration, {
 				unit: 'millisecond',
-				attributes: { ...attributes, status_class: 'failed' }
+				attributes: { ...attributes, status_class: aborted ? 'aborted' : 'failed' },
+				remote: !aborted || duration >= SLOW_REQUEST_MS
 			});
 
 			throw error;
