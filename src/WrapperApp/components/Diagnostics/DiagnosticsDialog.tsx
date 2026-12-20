@@ -44,6 +44,7 @@ import {
 	WEB_VITALS
 } from '../../../observability';
 import { ConcreteDialogProps } from '../../../ThreeEditor/components/Dialog/CustomDialog';
+import { saveString } from '../../../util/File';
 import deployInfo from '../../../util/identify/deployInfo.json';
 import { testIds } from '../../../util/testIds';
 
@@ -167,15 +168,11 @@ export function DiagnosticsDialog({ onClose }: ConcreteDialogProps) {
 
 	const downloadReport = () => {
 		const report = buildDiagnosticsReport();
-		const url = URL.createObjectURL(
-			new Blob([reportToJson(report)], { type: 'application/json' })
-		);
-		const link = document.createElement('a');
 
-		link.href = url;
-		link.download = `yaptide-diagnostics-${report.generatedAt.replace(/[:.]/g, '-')}.json`;
-		link.click();
-		setTimeout(() => URL.revokeObjectURL(url), 0);
+		saveString(
+			reportToJson(report),
+			`yaptide-diagnostics-${report.generatedAt.replace(/[:.]/g, '-')}.json`
+		);
 		announce('Report downloaded.');
 	};
 

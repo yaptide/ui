@@ -10,6 +10,7 @@ import {
 	recordMetric,
 	resetTelemetry
 } from '../../../observability/telemetry';
+import * as File from '../../../util/File';
 import { testIds } from '../../../util/testIds';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 
@@ -133,21 +134,19 @@ describe('DiagnosticsDialog', () => {
 	});
 
 	it('downloads the report as JSON and announces it', async () => {
-		const createObjectURL = jest.fn(() => 'blob:report');
-		const click = jest
-			.spyOn(HTMLAnchorElement.prototype, 'click')
-			.mockImplementation(() => undefined);
-		Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+		const saveString = jest.spyOn(File, 'saveString').mockImplementation(() => undefined);
 		diagnostics.push({ kind: 'log', level: 'info', name: 'x', message: 'y' });
 
 		render(<DiagnosticsDialog onClose={jest.fn()} />);
 		fireEvent.click(screen.getByTestId(testIds.dialogAction('diagnostics', 'download')));
 
-		expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
-		expect(click).toHaveBeenCalled();
+		expect(saveString).toHaveBeenCalledWith(
+			expect.stringContaining('"recentEvents"'),
+			expect.stringMatching(/^yaptide-diagnostics-.+\.json$/)
+		);
 		expect(await screen.findByText('Report downloaded.')).toBeTruthy();
 		expect(screen.getByRole('status').textContent).toContain('Report downloaded.');
 
-		click.mockRestore();
+		saveString.mockRestore();
 	});
 });
