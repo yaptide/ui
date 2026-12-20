@@ -32,10 +32,10 @@ import { SimulationViewMode } from './components/Simulation/SimulationViewSwitch
 import { useRunGeant4LocalWorkerSimulation } from './UseRunGeant4LocalWorkerSimulation';
 import { useRunRemoteWorkerSimulation } from './UseRunRemoteWorkerSimulation';
 
-// Width of the navigation drawer (the desktop grid column and the mobile overlay share this value).
+// Width of the navigation drawer (the desktop grid column and the stacked-layout overlay share it).
 const NAV_DRAWER_WIDTH = 200;
-// Vertical space (px) taken by the header, grid gaps and padding on mobile. Keeps the content
-// row at least a full viewport tall while the sidebar stacks in the auto-sized row below it.
+// Vertical space (px) taken by the header, grid gaps and padding in the stacked (tablet/mobile)
+// layout. Keeps the content row at least a full viewport tall while the sidebar stacks below it.
 const MOBILE_CONTENT_VERTICAL_OFFSET = 180;
 
 const StyledAppGrid = styled(Box)(({ theme }) => ({
@@ -48,14 +48,12 @@ const StyledAppGrid = styled(Box)(({ theme }) => ({
 	gap: 8,
 	padding: 8,
 	boxSizing: 'border-box',
-	// On mobile: drawer collapses (NavPanel is an overlay),
-	// sidebar merges into the content column and drops to a new row below it,
-	// so the container height must grow with content.
+	// Below `lg` the layout is treated as tablet/mobile: the drawer collapses
+	// (NavPanel becomes an overlay), the sidebar merges into the content column and
+	// drops to a new row below it, so the container height must grow with content.
+	// The threshold is `lg` (not `md`) so that browser zoom ~200%, which shrinks the
+	// CSS viewport width (e.g. 1920px -> 960px), also falls into this layout.
 	[theme.breakpoints.down('lg')]: {
-		gridTemplateRows:
-			'[header-start] minmax(52px, auto) [header-end content-start] 1fr [content-end]'
-	},
-	[theme.breakpoints.down('md')]: {
 		height: 'auto',
 		minHeight: '100vh',
 		gridTemplateColumns:
@@ -74,9 +72,9 @@ function WrapperApp() {
 	const { isAuthorized, logout } = useAuth();
 	const [tabsValue, setTabsValue] = useState('editor');
 	const theme = useTheme();
-	const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+	const isMobile = useMediaQuery(theme.breakpoints.down('lg'));
 
-	// Controls visibility of the mobile NavPanel overlay.
+	// Controls visibility of the stacked-layout (tablet/mobile) NavPanel overlay.
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
 	const [
@@ -271,7 +269,7 @@ function WrapperApp() {
 						gridColumn: 'sidebar-start / sidebar-end',
 						gridRow: {
 							xs: 'sidebar-row-start / sidebar-row-end',
-							md: 'header-start / content-end'
+							lg: 'header-start / content-end'
 						}
 					}}
 					forTabs={['editor']}>
@@ -304,7 +302,7 @@ function WrapperApp() {
 						gridColumn: 'sidebar-start / sidebar-end',
 						gridRow: {
 							xs: 'sidebar-row-start / sidebar-row-end',
-							md: 'header-start / content-end'
+							lg: 'header-start / content-end'
 						}
 					}}
 					forTabs={['simulations', 'inputFiles', 'results']}
