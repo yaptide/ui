@@ -123,11 +123,14 @@ export function EditorSidebar(props: EditorSidebarProps) {
 						)}
 						<PropertiesPanel
 							editor={editor}
+							dataTestId={testIds.editorSidebarDetails}
 							boxProps={{ sx: { overflowY: 'auto' } }}
 						/>
 					</>
 				) : (
-					<Stack spacing={2}>
+					<Stack
+						spacing={2}
+						data-testid={testIds.editorSidebarSettings}>
 						<Box>
 							<Typography
 								sx={{
@@ -201,6 +204,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='figures'
 					sources={sources.figures}
 				/>
 			)
@@ -213,12 +217,14 @@ function getGeometryTabElements(
 				<>
 					<SidebarTreeList
 						editor={editor}
+						testIdScope='world-zone'
 						sources={sources.worldZone}
 						dragDisabled
 					/>
 					<Divider sx={{ marginBottom: t => t.spacing(1) }} />
 					<SidebarTreeList
 						editor={editor}
+						testIdScope='zones'
 						sources={sources.zones}
 					/>
 				</>
@@ -231,6 +237,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='detectors'
 					sources={sources.detectors}
 				/>
 			)
@@ -249,6 +256,7 @@ function getGeometryTabElements(
 						<>
 							<SidebarTreeList
 								editor={editor}
+								testIdScope='special-components-ct'
 								sources={sources.ctCube}
 								dragDisabled
 								sortingDisabled
@@ -259,6 +267,7 @@ function getGeometryTabElements(
 					) : undefined}
 					<SidebarTreeList
 						editor={editor}
+						testIdScope='special-components-beam'
 						sources={sources.beamModulator}
 						dragDisabled
 						sortingDisabled
@@ -277,6 +286,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='hierarchy'
 					sources={sources.figures}
 					nestingAllowed={true}
 				/>
@@ -289,6 +299,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='detectors'
 					sources={sources.detectors}
 				/>
 			)
@@ -323,6 +334,7 @@ function getScoringTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='filters'
 					sources={sources.filters}
 				/>
 			)
@@ -334,6 +346,7 @@ function getScoringTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='outputs'
 					sources={sources.outputs}
 				/>
 			)

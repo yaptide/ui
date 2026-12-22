@@ -51,8 +51,9 @@ export function SidebarTreeList(props: {
 	dragDisabled?: boolean;
 	nestingAllowed?: boolean;
 	sortingDisabled?: boolean;
+	testIdScope?: string;
 }) {
-	const { editor, sources, nestingAllowed, sortingDisabled } = props;
+	const { editor, sources, nestingAllowed, sortingDisabled, testIdScope } = props;
 
 	const treeId = useMemo(() => generateUUID(), []);
 	const [treeData, refreshTreeData] = useGenerateTreeData(treeId, sources);
@@ -209,6 +210,7 @@ export function SidebarTreeList(props: {
 					isOpen={isOpen}
 					onToggle={onToggle}
 					editor={editor}
+					testIdScope={testIdScope}
 				/>
 			)}
 		/>

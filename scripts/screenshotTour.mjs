@@ -8,13 +8,17 @@
 //   S5 — pod-zakładki edytora (geometry/scoring/settings) + dialog eksportu PNG.
 //   S6 — Results: pętla estymatorów (results-estimator-tab-*).
 //   S7 — stabilizacja: --only (filtr kroków), --cdp-viewport (dokładny viewport), idempotencja.
+//   S9 — zrzuty pojedynczych komponentów (panel Details per sekcja) oraz długie zrzuty
+//        scrollowanych paneli (Settings) — CDP captureBeyondViewport + chwilowe rozszerzenie
+//        kontenerów (inline style, przywracane; nie ruszamy węzłów Reacta).
 //
 // Uruchomienie (aplikacja demo musi działać — `npm run dev`):
 //   npm run screenshots            # okno na realnym GPU (zalecane)
 //   npm run screenshots:headless   # headless (swiftshader; 3D może być czarne)
 //
 // Filtr kroków (S7): --views=<k1,k2,...>, gdzie kroki to:
-//   examples, editor, editor-export, simulations, input-files, results, about.
+//   examples, editor, editor-export, editor-details, editor-settings-full,
+//   simulations, input-files, results, about.
 // Bez flagi uruchamiane są wszystkie kroki. Przekazywanie flag przez npm jest zawodne na
 // Windows (PowerShell zjada `--`, a npm i tak traktuje je jak własny config), dlatego:
 //   node scripts/screenshotTour.mjs --views=results,about   # uniwersalne (zalecane)
@@ -72,6 +76,12 @@ const args = {
 	headless: raw.bools.has('headless'),
 	cdpViewport: raw.bools.has('cdp-viewport'),
 	only: onlySpec ? onlySpec.split(',').map(s => s.trim()).filter(Boolean) : null,
+	details: raw.details ?? 'both',
+	detailsSims: (raw['details-sims'] ?? '')
+		.split(',')
+		.map(s => s.trim())
+		.filter(Boolean),
+	detailsSettings: raw['details-settings'] ?? 'all',
 	allowHost: (raw['allow-host'] ?? '').split(',').filter(Boolean)
 };
 
@@ -126,6 +136,8 @@ const ALL_STEPS = [
 	'examples',
 	'editor',
 	'editor-export',
+	'editor-details',
+	'editor-settings-full',
 	'simulations',
 	'input-files',
 	'results',
@@ -141,6 +153,21 @@ if (args.only) {
 }
 
 const want = step => !args.only || args.only.includes(step);
+
+// S9: walidacja trybów zrzutów komponentów.
+const DETAILS_MODES = ['visible', 'full', 'both'];
+
+if (!DETAILS_MODES.includes(args.details)) {
+	throw new Error(`bad --details: ${args.details} (allowed: ${DETAILS_MODES.join(', ')})`);
+}
+
+const DETAILS_SETTINGS_MODES = ['all', 'shieldhit', 'none'];
+
+if (!DETAILS_SETTINGS_MODES.includes(args.detailsSettings)) {
+	throw new Error(
+		`bad --details-settings: ${args.detailsSettings} (allowed: ${DETAILS_SETTINGS_MODES.join(', ')})`
+	);
+}
 
 // Utwórz katalog wynikowy dopiero po walidacji argumentów (P-1).
 mkdirSync(outDir, { recursive: true });
@@ -246,6 +273,194 @@ try {
 		const b64 = await driver.takeScreenshot();
 
 		writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
+	};
+
+	// S9: bezpośredni klient CDP przez WebSocket. Selenium `sendDevToolsCommand` w tej wersji
+	// nie zwraca wyników (null), a `element.takeScreenshot()` przycina do viewportu — dlatego
+	// łączymy się z debuggerem Chrome (goog:chromeOptions.debuggerAddress) i wołamy
+	// `Page.captureScreenshot` z `captureBeyondViewport`. Node >= 21 ma globalny WebSocket.
+	let cdp = null;
+
+	const cdpConnect = async () => {
+		if (cdp) return cdp;
+
+		if (typeof WebSocket === 'undefined') {
+			console.warn(
+				'[tour] global WebSocket unavailable (Node < 21) — long screenshots will be clipped'
+			);
+			cdp = { ws: null };
+
+			return cdp;
+		}
+
+		try {
+			const address = (await driver.getCapabilities()).get('goog:chromeOptions')
+				?.debuggerAddress;
+			const targets = await (await fetch(`http://${address}/json`)).json();
+			const page =
+				targets.find(t => t.type === 'page' && t.url.startsWith(args.url)) ??
+				targets.find(t => t.type === 'page');
+
+			const ws = new WebSocket(page.webSocketDebuggerUrl);
+
+			await new Promise((resolve, reject) => {
+				ws.onopen = resolve;
+				ws.onerror = reject;
+			});
+
+			let id = 0;
+			const pending = new Map();
+
+			ws.onmessage = event => {
+				const msg = JSON.parse(event.data);
+
+				if (msg.id && pending.has(msg.id)) {
+					const { resolve, reject } = pending.get(msg.id);
+
+					pending.delete(msg.id);
+
+					if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+					else resolve(msg.result);
+				}
+			};
+
+			cdp = {
+				ws,
+				send: (method, params = {}) => {
+					const mid = ++id;
+
+					return new Promise((resolve, reject) => {
+						pending.set(mid, { resolve, reject });
+						ws.send(JSON.stringify({ id: mid, method, params }));
+					});
+				}
+			};
+		} catch (e) {
+			console.warn(`[tour] CDP connect failed (${e.message}) — long screenshots will be clipped`);
+			cdp = { ws: null };
+		}
+
+		return cdp;
+	};
+
+	// Zrzut boxu elementu (współrzędne strony). `captureBeyondViewport` obejmuje obszar spoza
+	// viewportu. Fallback (brak globalnego WebSocket): przycięty `element.takeScreenshot()`.
+	const captureElementBox = async (name, el) => {
+		const rect = await elementRect(el);
+		const client = await cdpConnect();
+
+		if (!client.ws) {
+			const b64 = await el.takeScreenshot();
+
+			writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
+
+			return;
+		}
+
+		if (rect.height > 8000) {
+			console.warn(`[tour] ${name}: height ${Math.round(rect.height)}px is very large`);
+		}
+
+		const { data } = await client.send('Page.captureScreenshot', {
+			format: 'png',
+			captureBeyondViewport: true,
+			clip: {
+				x: Math.max(0, rect.x),
+				y: Math.max(0, rect.y),
+				width: rect.width,
+				height: rect.height,
+				// Skalę niesie `deviceScaleFactor` (jak w `driver.takeScreenshot()`),
+				// więc `clip.scale` zostawiamy 1, aby nie skalować podwójnie.
+				scale: 1
+			}
+		});
+
+		writeFileSync(join(outDir, `${name}.png`), Buffer.from(data, 'base64'));
+	};
+
+	// S9: zrzut POJEDYNCZEGO komponentu w takiej postaci, w jakiej jest wyrenderowany (bez
+	// rozszerzania kontenerów) — box elementu przez CDP.
+	const shootElement = async (name, locator) => {
+		await parkPointer();
+		await dismissOverlay();
+		const el = await waitAnyVisible(locator);
+		await driver.executeScript(
+			'arguments[0].scrollIntoView({ block: "center", inline: "nearest" });',
+			el
+		);
+		await settle(300);
+		await parkPointer();
+		await dismissOverlay();
+		await captureElementBox(name, el);
+	};
+
+	// S9: chwilowe rozszerzenie targetu na czas zrzutu — przodkowie (zdejmujemy
+	// height/overflow/max-height, żeby ujawnić uciętą treść) oraz potomkowie (ujawniamy
+	// wewnętrzne scrollery, np. PropertiesPanel `overflowY:auto`). Zmieniamy wyłącznie
+	// inline style i przywracamy w `finally` — nie ruszamy węzłów Reacta (P3).
+	const expandForCapture = async el => {
+		await driver.executeScript(`
+			const el = arguments[0];
+			const touched = [];
+			const remember = n => touched.push([n, n.getAttribute('style')]);
+			for (let n = el; n; n = n.parentElement) {
+				const cs = getComputedStyle(n);
+				if (cs.overflowY !== 'visible' || cs.overflow !== 'visible' ||
+					cs.height !== 'auto' || cs.maxHeight !== 'none') {
+					remember(n);
+					n.style.setProperty('overflow', 'visible', 'important');
+					n.style.setProperty('height', 'auto', 'important');
+					n.style.setProperty('max-height', 'none', 'important');
+				}
+			}
+			el.querySelectorAll('*').forEach(n => {
+				const cs = getComputedStyle(n);
+				if (cs.overflowY !== 'visible' || cs.maxHeight !== 'none') {
+					remember(n);
+					n.style.setProperty('overflow', 'visible', 'important');
+					n.style.setProperty('max-height', 'none', 'important');
+				}
+			});
+			window.__tourExpand = touched;
+		`, el);
+		await settle(150);
+	};
+
+	const restoreAfterCapture = () =>
+		driver.executeScript(`
+			(window.__tourExpand || []).forEach(([n, s]) => {
+				if (s === null) n.removeAttribute('style');
+				else n.setAttribute('style', s);
+			});
+			window.__tourExpand = null;
+		`);
+
+	const elementRect = el =>
+		driver.executeScript(
+			`const r = arguments[0].getBoundingClientRect();
+			 return {
+			 	x: r.left + window.scrollX,
+			 	y: r.top + window.scrollY,
+			 	width: r.width,
+			 	height: r.height
+			 };`,
+			el
+		);
+
+	// S9: „długi" zrzut scrollowanego komponentu — rozszerzamy kontenery, potem zrzut boxu.
+	const shootElementExpanded = async (name, locator) => {
+		await parkPointer();
+		await dismissOverlay();
+		const el = await waitAnyVisible(locator);
+		await expandForCapture(el);
+
+		try {
+			await parkPointer();
+			await dismissOverlay();
+			await captureElementBox(name, el);
+		} finally {
+			await restoreAfterCapture();
+		}
 	};
 
 	// Klik nawigacji: czeka na enabled (Results dopiero po danych, P-2), klika,
@@ -370,6 +585,73 @@ try {
 		}
 	};
 
+	// S9: sekcje (scope), dla których robimy zrzut Details — pierwszy element sekcji.
+	// Świadomie pomijamy `world-zone` (świat ma inne Details niż zone'y) i `special-components`
+	// (w przykładach domyślnie puste). `hierarchy` występuje tylko u Geant4, reszta per symulator
+	// — brak sekcji jest tolerowany (owszem, tylko warn).
+	const DETAILS_SCOPES = {
+		geometry: ['figures', 'zones', 'detectors', 'hierarchy'],
+		scoring: ['filters', 'outputs']
+	};
+
+	// Pierwszy WIDOCZNY wiersz drzewa o danym prefiksie testid. Drzewo re-renderuje po
+	// selekcji (unieważnia uchwyty), dlatego szukamy od nowa po stringu, nie po elemencie.
+	const firstVisibleByPrefix = async prefix => {
+		for (const el of await driver.findElements(By.css(`[data-testid^="${prefix}"]`))) {
+			if (await el.isDisplayed()) return el;
+		}
+
+		return null;
+	};
+
+	const captureDetails = async sim => {
+		for (const tab of ['geometry', 'scoring']) {
+			await dismissOverlay();
+			await driver.findElement(byTestId(`editor-sidebar-tab-${tab}`)).click();
+			await settle(400);
+			await expandAllAccordions();
+
+			for (const scope of DETAILS_SCOPES[tab]) {
+				const name = `editor-${sim}-${tab}-${scope}-details`;
+				const item = await firstVisibleByPrefix(`editor-sidebar-tree-item-${kebab(scope)}-`);
+
+				if (!item) {
+					console.warn(`[tour] details: no items for ${sim}/${tab}/${scope} — skipping`);
+
+					continue;
+				}
+
+				await item.click();
+				await waitAnyVisible(byTestId('editor-sidebar-details'));
+				await driver.executeScript(
+					`const d = document.querySelector('[data-testid="editor-sidebar-details"]');
+					 if (d) d.scrollTop = 0;`
+				);
+				await settle(300);
+
+				if (args.details !== 'full')
+					await shootElement(name, byTestId('editor-sidebar-details'));
+
+				if (args.details !== 'visible')
+					await shootElementExpanded(`${name}-full`, byTestId('editor-sidebar-details'));
+			}
+		}
+	};
+
+	// S9: długi zrzut CAŁEJ zakładki Settings (w shield-hit12a jest ucinana ze względu na
+	// długość — Beam + Physics). `editor-<sim>-settings-full`.
+	const captureSettingsFull = async sim => {
+		await dismissOverlay();
+		await driver.findElement(byTestId('editor-sidebar-tab-settings')).click();
+		await settle(400);
+		await waitAnyVisible(byTestId('editor-sidebar-settings'));
+		await settle(300);
+		await shootElementExpanded(
+			`editor-${sim}-settings-full`,
+			byTestId('editor-sidebar-settings')
+		);
+	};
+
 	// --- start ---
 	await driver.get(args.url);
 	await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
@@ -415,6 +697,35 @@ try {
 		}
 
 		await captureExportDialog();
+	}
+
+	// S9: zrzuty panelu „Details" (pierwszy element każdej sekcji) oraz długi zrzut Settings.
+	// Niezależne od kroku `editor` — same wczytują przykład, więc działają też solo
+	// (`--views=editor-details`). Macierz można zawęzić przez `--details-sims`.
+	const wantEditorDetails = want('editor-details');
+	const wantEditorSettingsFull = want('editor-settings-full');
+
+	if (wantEditorDetails || wantEditorSettingsFull) {
+		const detailsMatrix = args.detailsSims.length
+			? exampleMatrix.filter(e => args.detailsSims.includes(e.sim))
+			: exampleMatrix;
+
+		for (const { sim, idx } of detailsMatrix) {
+			await loadExample(sim, idx);
+			await clickNav('editor');
+			await waitAnyVisible('[role="tabpanel"] canvas');
+			await settle();
+
+			const settingsWantedForSim =
+				args.detailsSettings === 'all' ||
+				(args.detailsSettings === 'shieldhit' && sim === 'shieldhit');
+
+			if (wantEditorSettingsFull && settingsWantedForSim) {
+				await captureSettingsFull(sim);
+			}
+
+			if (wantEditorDetails) await captureDetails(sim);
+		}
 	}
 
 	// Faza B — świeży stan z jednym konkretnym przykładem (reset narosłych wpisów symulacji).

@@ -14,6 +14,7 @@ import { useSignal, useSmartWatchEditorState } from '../../../../util/hooks/sign
 import { canChangeName, isRemovable } from '../../../../util/hooks/useKeyboardEditorControls';
 import { useNameEditing } from '../../../../util/hooks/useNameEditing';
 import { isDescendantOf } from '../../../../util/isDescendantOf';
+import { testIds } from '../../../../util/testIds';
 import { canBeDuplicated } from '../../../js/commands/DuplicateObjectCommand';
 import { SetValueCommand } from '../../../js/commands/SetValueCommand';
 import { YaptideEditor } from '../../../js/YaptideEditor';
@@ -83,8 +84,9 @@ export function SidebarTreeListItem(props: {
 	onToggle: () => void;
 	editor: YaptideEditor;
 	node: NodeModel<TreeItemData>;
+	testIdScope?: string;
 }) {
-	const { depth, hasChild, isOpen, onToggle, editor, node } = props;
+	const { depth, hasChild, isOpen, onToggle, editor, node, testIdScope } = props;
 	const treeContext = useTreeContext();
 	const theme = useTheme();
 
@@ -184,6 +186,11 @@ export function SidebarTreeListItem(props: {
 		<>
 			<Box
 				id={object.uuid}
+				data-testid={testIds.editorSidebarTreeItem(
+					testIdScope ?? 'tree',
+					node.text ?? '',
+					node.data?.index ?? 0
+				)}
 				sx={{
 					'paddingLeft': theme.spacing(depth * 1.5),
 					'backgroundColor': isOdd

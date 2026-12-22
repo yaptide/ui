@@ -70,6 +70,10 @@ export const testIds = {
 	},
 	editorSidebarTab: (name: string) => `editor-sidebar-tab-${kebab(name)}`,
 	editorSidebarAccordion: (name: string) => `editor-sidebar-accordion-${kebab(name)}`,
+	editorSidebarDetails: 'editor-sidebar-details',
+	editorSidebarSettings: 'editor-sidebar-settings',
+	editorSidebarTreeItem: (scope: string, name: string, index: number) =>
+		`editor-sidebar-tree-item-${kebab(scope)}-${kebab(name)}-${index}`,
 	resultsEstimatorTab: (index: number) => `results-estimator-tab-${index}`,
 	projectTitleButton: 'project-title-button'
 } as const;

@@ -23,8 +23,12 @@ import { QuantityDifferentialScoring } from './category/QuantityDifferentialScor
 import { ScoringQuantityMaterialOverrides } from './category/ScoringQuantityMaterialOverrides';
 import { ZoneOperations } from './category/ZoneOperations';
 
-export function PropertiesPanel(props: { boxProps: BoxProps; editor: YaptideEditor }) {
-	const { boxProps, editor } = props;
+export function PropertiesPanel(props: {
+	boxProps: BoxProps;
+	editor: YaptideEditor;
+	dataTestId?: string;
+}) {
+	const { boxProps, editor, dataTestId } = props;
 	const [selectedObject, setSelectedObject] = useState(editor.selected);
 
 	const handleObjectUpdate = useCallback((o: Object3D) => {
@@ -36,7 +40,9 @@ export function PropertiesPanel(props: { boxProps: BoxProps; editor: YaptideEdit
 	const panelProps = { editor, object: selectedObject };
 
 	return (
-		<Box {...boxProps}>
+		<Box
+			data-testid={dataTestId}
+			{...boxProps}>
 			{selectedObject && (
 				<>
 					<ObjectInfo {...panelProps} />
