@@ -110,7 +110,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
 			</div>
 			<div>
 				{selectedTab !== 'settings' ? (
-					<>
+					<Box data-testid={testIds.editorSidebarDetails}>
 						{editor.selected && (
 							<Typography
 								sx={{
@@ -123,10 +123,9 @@ export function EditorSidebar(props: EditorSidebarProps) {
 						)}
 						<PropertiesPanel
 							editor={editor}
-							dataTestId={testIds.editorSidebarDetails}
 							boxProps={{ sx: { overflowY: 'auto' } }}
 						/>
-					</>
+					</Box>
 				) : (
 					<Stack
 						spacing={2}

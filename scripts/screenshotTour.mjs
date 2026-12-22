@@ -9,8 +9,8 @@
 //   S6 — Results: pętla estymatorów (results-estimator-tab-*).
 //   S7 — stabilizacja: --only (filtr kroków), --cdp-viewport (dokładny viewport), idempotencja.
 //   S9 — zrzuty pojedynczych komponentów (panel Details per sekcja) oraz długie zrzuty
-//        scrollowanych paneli (Settings) — CDP captureBeyondViewport + chwilowe rozszerzenie
-//        kontenerów (inline style, przywracane; nie ruszamy węzłów Reacta).
+//        scrollowanych paneli (Settings) — chwilowe rozszerzenie kontenerów i „bleed” boxu
+//        (inline style, przywracane; nie ruszamy węzłów Reacta).
 //
 // Uruchomienie (aplikacja demo musi działać — `npm run dev`):
 //   npm run screenshots            # okno na realnym GPU (zalecane)
@@ -76,7 +76,6 @@ const args = {
 	headless: raw.bools.has('headless'),
 	cdpViewport: raw.bools.has('cdp-viewport'),
 	only: onlySpec ? onlySpec.split(',').map(s => s.trim()).filter(Boolean) : null,
-	details: raw.details ?? 'both',
 	detailsSims: (raw['details-sims'] ?? '')
 		.split(',')
 		.map(s => s.trim())
@@ -155,12 +154,6 @@ if (args.only) {
 const want = step => !args.only || args.only.includes(step);
 
 // S9: walidacja trybów zrzutów komponentów.
-const DETAILS_MODES = ['visible', 'full', 'both'];
-
-if (!DETAILS_MODES.includes(args.details)) {
-	throw new Error(`bad --details: ${args.details} (allowed: ${DETAILS_MODES.join(', ')})`);
-}
-
 const DETAILS_SETTINGS_MODES = ['all', 'shieldhit', 'none'];
 
 if (!DETAILS_SETTINGS_MODES.includes(args.detailsSettings)) {
@@ -275,111 +268,106 @@ try {
 		writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
 	};
 
-	// S9: bezpośredni klient CDP przez WebSocket. Selenium `sendDevToolsCommand` w tej wersji
-	// nie zwraca wyników (null), a `element.takeScreenshot()` przycina do viewportu — dlatego
-	// łączymy się z debuggerem Chrome (goog:chromeOptions.debuggerAddress) i wołamy
-	// `Page.captureScreenshot` z `captureBeyondViewport`. Node >= 21 ma globalny WebSocket.
-	let cdp = null;
+	// S9: „bleed" wokół kadru komponentu — 5px wyżej u góry, 5px dalej w prawo, 5px niżej
+	// u dołu, żeby komponent nie wyglądał na ucięty.
+	const BLEED = 5;
 
-	const cdpConnect = async () => {
-		if (cdp) return cdp;
+	// Lewy margines jest większy niż pozostały „bleed" — odpowiada wewnętrznemu paddingowi
+	// sidebara w aplikacji (theme.spacing(1) = 8px), dzięki czemu kadr nie jest przyklejony
+	// do lewej krawędzi (tak było widać wcześniej).
+	const LEFT_BLEED = 8;
 
-		if (typeof WebSocket === 'undefined') {
-			console.warn(
-				'[tour] global WebSocket unavailable (Node < 21) — long screenshots will be clipped'
-			);
-			cdp = { ws: null };
-
-			return cdp;
-		}
-
-		try {
-			const address = (await driver.getCapabilities()).get('goog:chromeOptions')
-				?.debuggerAddress;
-			const targets = await (await fetch(`http://${address}/json`)).json();
-			const page =
-				targets.find(t => t.type === 'page' && t.url.startsWith(args.url)) ??
-				targets.find(t => t.type === 'page');
-
-			const ws = new WebSocket(page.webSocketDebuggerUrl);
-
-			await new Promise((resolve, reject) => {
-				ws.onopen = resolve;
-				ws.onerror = reject;
+	// Przywraca viewport po chwilowym podniesieniu jego wysokości na czas zrzutu.
+	const restoreViewport = async () => {
+		if (args.cdpViewport) {
+			await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+				width,
+				height,
+				deviceScaleFactor: scaleValue,
+				mobile: false
 			});
-
-			let id = 0;
-			const pending = new Map();
-
-			ws.onmessage = event => {
-				const msg = JSON.parse(event.data);
-
-				if (msg.id && pending.has(msg.id)) {
-					const { resolve, reject } = pending.get(msg.id);
-
-					pending.delete(msg.id);
-
-					if (msg.error) reject(new Error(JSON.stringify(msg.error)));
-					else resolve(msg.result);
-				}
-			};
-
-			cdp = {
-				ws,
-				send: (method, params = {}) => {
-					const mid = ++id;
-
-					return new Promise((resolve, reject) => {
-						pending.set(mid, { resolve, reject });
-						ws.send(JSON.stringify({ id: mid, method, params }));
-					});
-				}
-			};
-		} catch (e) {
-			console.warn(`[tour] CDP connect failed (${e.message}) — long screenshots will be clipped`);
-			cdp = { ws: null };
+		} else {
+			await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
 		}
 
-		return cdp;
+		await settle(150);
 	};
 
-	// Zrzut boxu elementu (współrzędne strony). `captureBeyondViewport` obejmuje obszar spoza
-	// viewportu. Fallback (brak globalnego WebSocket): przycięty `element.takeScreenshot()`.
+	// Zrzut pojedynczego komponentu w takiej postaci, w jakiej jest wyrenderowany.
+	// UWAGA: `Page.captureScreenshot` z `clip` w tej wersji Chromium przelicza layout do
+	// rozmiaru kadru — responsywna aplikacja „rozciąga” wtedy sidebar/akordeony. Dlatego
+	// zamiast tego chwilowo powiększamy box elementu o `BLEED` (padding góra/prawo/dół,
+	// `content-box`, stała szerokość — treść bez zmian) i używamy wbudowanego
+	// `element.takeScreenshot()`. Dla elementów wyższych niż viewport podnosimy WYSOKOŚĆ
+	// viewportu (szerokość bez zmian — brak poziomego reflow) i przywracamy po zrzucie.
 	const captureElementBox = async (name, el) => {
-		const rect = await elementRect(el);
-		const client = await cdpConnect();
+		await driver.executeScript(`
+			const el = arguments[0];
+			window.__tourPad = [el, el.getAttribute('style')];
+			const cs = getComputedStyle(el);
+			const pl = parseFloat(cs.paddingLeft) || 0;
+			const pr = parseFloat(cs.paddingRight) || 0;
+			const pt = parseFloat(cs.paddingTop) || 0;
+			const pb = parseFloat(cs.paddingBottom) || 0;
+			const ml = parseFloat(cs.marginLeft) || 0;
+			const contentW = el.clientWidth - pl - pr;
+			el.style.setProperty('box-sizing', 'content-box', 'important');
+			el.style.setProperty('width', contentW + 'px', 'important');
+			// Lewy margines: rozszerzamy box w lewo (ujemny margin) i zwracamy treść na
+			// miejsce (padding), żeby zawartość nie przesunęła się w prawo.
+			el.style.setProperty('margin-left', (ml - ${LEFT_BLEED}) + 'px', 'important');
+			el.style.setProperty('padding-left', (pl + ${LEFT_BLEED}) + 'px', 'important');
+			el.style.setProperty('padding-right', (pr + ${BLEED}) + 'px', 'important');
+			el.style.setProperty('padding-top', (pt + ${BLEED}) + 'px', 'important');
+			el.style.setProperty('padding-bottom', (pb + ${BLEED}) + 'px', 'important');
+		`, el);
+		await settle(150);
 
-		if (!client.ws) {
+		const measure = () =>
+			driver.executeScript(
+				`const r = arguments[0].getBoundingClientRect();
+				 return { right: r.right, bottom: r.bottom, iw: window.innerWidth, ih: window.innerHeight };`,
+				el
+			);
+
+		let resized = false;
+
+		try {
+			for (let i = 0; i < 3; i++) {
+				const m = await measure();
+
+				if (m.right <= m.iw - 1 && m.bottom <= m.ih - 1) break;
+
+				// Szerokość bez zmian (brak poziomego reflow) — zwiększamy tylko wysokość.
+				await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+					width: Math.ceil(m.iw),
+					height: Math.ceil(Math.max(m.ih, m.bottom + 8)),
+					deviceScaleFactor: scaleValue,
+					mobile: false
+				});
+				resized = true;
+				await settle(300);
+			}
+
 			const b64 = await el.takeScreenshot();
 
 			writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
+		} finally {
+			await driver.executeScript(`
+				if (window.__tourPad) {
+					const [n, s] = window.__tourPad;
+					if (s === null) n.removeAttribute('style');
+					else n.setAttribute('style', s);
+					window.__tourPad = null;
+				}
+			`);
 
-			return;
+			if (resized) await restoreViewport();
 		}
-
-		if (rect.height > 8000) {
-			console.warn(`[tour] ${name}: height ${Math.round(rect.height)}px is very large`);
-		}
-
-		const { data } = await client.send('Page.captureScreenshot', {
-			format: 'png',
-			captureBeyondViewport: true,
-			clip: {
-				x: Math.max(0, rect.x),
-				y: Math.max(0, rect.y),
-				width: rect.width,
-				height: rect.height,
-				// Skalę niesie `deviceScaleFactor` (jak w `driver.takeScreenshot()`),
-				// więc `clip.scale` zostawiamy 1, aby nie skalować podwójnie.
-				scale: 1
-			}
-		});
-
-		writeFileSync(join(outDir, `${name}.png`), Buffer.from(data, 'base64'));
 	};
 
 	// S9: zrzut POJEDYNCZEGO komponentu w takiej postaci, w jakiej jest wyrenderowany (bez
-	// rozszerzania kontenerów) — box elementu przez CDP.
+	// rozszerzania kontenerów) — box elementu z „bleedem”.
 	const shootElement = async (name, locator) => {
 		await parkPointer();
 		await dismissOverlay();
@@ -434,18 +422,6 @@ try {
 			});
 			window.__tourExpand = null;
 		`);
-
-	const elementRect = el =>
-		driver.executeScript(
-			`const r = arguments[0].getBoundingClientRect();
-			 return {
-			 	x: r.left + window.scrollX,
-			 	y: r.top + window.scrollY,
-			 	width: r.width,
-			 	height: r.height
-			 };`,
-			el
-		);
 
 	// S9: „długi" zrzut scrollowanego komponentu — rozszerzamy kontenery, potem zrzut boxu.
 	const shootElementExpanded = async (name, locator) => {
@@ -625,15 +601,17 @@ try {
 				await waitAnyVisible(byTestId('editor-sidebar-details'));
 				await driver.executeScript(
 					`const d = document.querySelector('[data-testid="editor-sidebar-details"]');
-					 if (d) d.scrollTop = 0;`
+					 if (d) {
+					 	d.scrollTop = 0;
+					 	d.querySelectorAll('*').forEach(e => { e.scrollTop = 0; });
+					 }`
 				);
 				await settle(300);
 
-				if (args.details !== 'full')
-					await shootElement(name, byTestId('editor-sidebar-details'));
-
-				if (args.details !== 'visible')
-					await shootElementExpanded(`${name}-full`, byTestId('editor-sidebar-details'));
+				// S9: pojedynczy zrzut „widoczny”. Wariant `-full` generujemy wyłącznie dla
+				// zakładki Settings (`captureSettingsFull`) — dla Details był w większości
+				// przypadków duplikatem, więc go nie tworzymy.
+				await shootElement(name, byTestId('editor-sidebar-details'));
 			}
 		}
 	};
