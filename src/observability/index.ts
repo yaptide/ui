@@ -16,7 +16,8 @@ export {
 	measure,
 	recordMetric,
 	type RemoteReportingStatus,
-	startTimer
+	startTimer,
+	type Timer
 } from './telemetry';
 export { TelemetryConsentPrompt } from './TelemetryConsentPrompt';
 export { reportWebVitals } from './webVitals';
