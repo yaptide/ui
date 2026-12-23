@@ -189,7 +189,8 @@ export function captureError(error: unknown, options: CaptureErrorOptions = {}) 
 		level: context.level,
 		name: context.area,
 		message: describeError(error),
-		attributes: { ...context.attributes, handled: context.handled }
+		attributes: { ...context.attributes, handled: context.handled },
+		projectData: context.projectData
 	});
 
 	toSink(target => target.captureError(error, context));

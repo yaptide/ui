@@ -285,6 +285,12 @@ describe('captureError', () => {
 
 		expect(entries()).toHaveLength(1);
 	});
+
+	it('marks errors whose message can name parts of the project', () => {
+		captureError(new Error('G4Exception: volume Tumour overlaps'), { projectData: true });
+
+		expect(entries()[0]).toMatchObject({ kind: 'error', projectData: true });
+	});
 });
 
 describe('describeError', () => {

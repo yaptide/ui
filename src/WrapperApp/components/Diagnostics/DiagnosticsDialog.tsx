@@ -423,21 +423,21 @@ export function DiagnosticsDialog({ onClose }: ConcreteDialogProps) {
 						<Typography variant='body2'>{REPORTING_TEXT[status]}</Typography>
 					)}
 				</Section>
-
-				{/* always in the page, so screen readers announce what is put in it */}
-				<Box
-					role='status'
-					aria-live='polite'>
-					{notice && (
-						<Alert
-							severity='info'
-							role='none'
-							onClose={() => setNotice(undefined)}>
-							{notice}
-						</Alert>
-					)}
-				</Box>
 			</DialogContent>
+			{/* always in the page, so screen readers announce what is put in it */}
+			<Box
+				role='status'
+				aria-live='polite'
+				sx={{ px: 3 }}>
+				{notice && (
+					<Alert
+						severity='info'
+						role='none'
+						onClose={() => setNotice(undefined)}>
+						{notice}
+					</Alert>
+				)}
+			</Box>
 			<DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
 				<Stack
 					direction='row'

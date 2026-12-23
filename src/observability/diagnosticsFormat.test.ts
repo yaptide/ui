@@ -81,12 +81,12 @@ describe('buildIssueUrl', () => {
 		expect(bodyOf(url)).not.toContain('Web Vitals');
 	});
 
-	it('lists the last five errors and the Web Vitals', () => {
+	it('lists the last five errors, also those recorded as warnings, and the Web Vitals', () => {
 		const errors = Array.from({ length: 7 }, (_, i) => ({
 			id: i,
 			timestamp: 0,
 			kind: 'error' as const,
-			level: 'error' as const,
+			level: 'warning' as const,
 			name: 'converter',
 			message: `failure ${i}`
 		}));
@@ -101,9 +101,9 @@ describe('buildIssueUrl', () => {
 							id: 9,
 							timestamp: 0,
 							kind: 'log',
-							level: 'info',
-							name: 'x',
-							message: 'ok'
+							level: 'error',
+							name: 'http',
+							message: 'GET /jobs returned 500'
 						}
 					],
 					metrics: [
@@ -124,16 +124,47 @@ describe('buildIssueUrl', () => {
 			)
 		);
 
-		expect(body).toContain('## Recent errors (7 on this page load)');
+		expect(body).toContain('## Recent errors (7 recorded)');
 		expect(body).toContain('- `converter`: failure 6');
 		expect(body).toContain('- `converter`: failure 2');
 		expect(body).not.toContain('failure 1');
-		expect(body).not.toContain('ok');
+		expect(body).not.toContain('returned 500');
 		expect(body).toContain('- Web Vitals: LCP 1.80 s');
 	});
 
-	it('keeps the link short enough for GitHub, also for non-ASCII text', () => {
-		const long = 'ąęśćż'.repeat(400);
+	it('merges repeated errors, so they do not push out the others', () => {
+		const event = (id: number, name: string, message: string) => ({
+			id,
+			timestamp: 0,
+			kind: 'error' as const,
+			level: 'error' as const,
+			name,
+			message
+		});
+
+		const body = bodyOf(
+			buildIssueUrl(
+				report({
+					recentEvents: [
+						event(1, 'react', 'TypeError: x is undefined'),
+						...Array.from({ length: 5 }, (_, i) =>
+							event(i + 2, 'converter', 'ValueError: bad input')
+						)
+					]
+				})
+			)
+		);
+
+		expect(body).toContain('## Recent errors (6 recorded)');
+		expect(body).toContain(
+			'- `react`: TypeError: x is undefined\n- `converter`: ValueError: bad input (×5)'
+		);
+	});
+
+	it.each([
+		['ASCII', 'Value is out of range. '],
+		['non-ASCII', 'ąęśćż']
+	])('keeps the link short enough for the GitHub login, also for %s text', (_, text) => {
 		const url = buildIssueUrl(
 			report({
 				recentEvents: Array.from({ length: 5 }, (_, i) => ({
@@ -142,12 +173,12 @@ describe('buildIssueUrl', () => {
 					kind: 'error' as const,
 					level: 'error' as const,
 					name: 'app',
-					message: long
+					message: `${i} ${text.repeat(400)}`
 				}))
 			})
 		);
 
-		expect(url.length).toBeLessThanOrEqual(6000);
+		expect(encodeURIComponent(url).length).toBeLessThanOrEqual(7000);
 		expect(bodyOf(url)).toContain('## Recent errors');
 		expect(bodyOf(url)).toMatch(/…$/);
 		// the warning about the full report is not the part that is cut off
@@ -176,5 +207,43 @@ describe('buildIssueUrl', () => {
 		expect(body).not.toContain('Tumour');
 		expect(body).not.toContain('Session:');
 		expect(body).toContain('do not attach it here');
+	});
+
+	it('gives only the exception type of messages that can name parts of the project', () => {
+		const event = (id: number, name: string, message: string) => ({
+			id,
+			timestamp: 0,
+			kind: 'error' as const,
+			level: 'warning' as const,
+			name,
+			message,
+			projectData: true
+		});
+
+		const body = bodyOf(
+			buildIssueUrl(
+				report({
+					recentEvents: [
+						event(
+							1,
+							'geant4',
+							'Error: G4Exception: volume TumourKowalski overlaps with Patient_1'
+						),
+						event(
+							2,
+							'converter',
+							'ValueError: Transformation name TumourKowalski is longer than 30 characters'
+						),
+						event(3, 'geant4', 'volume TumourKowalski is missing')
+					]
+				})
+			)
+		);
+
+		expect(body).toContain(
+			'- `geant4`: G4Exception\n- `converter`: ValueError\n- `geant4`: Error'
+		);
+		expect(body).not.toContain('Kowalski');
+		expect(body).not.toContain('Patient');
 	});
 });
