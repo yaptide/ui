@@ -1,0 +1,100 @@
+import CloseIcon from '@mui/icons-material/Close';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
+import { Button, IconButton } from '@mui/material';
+import { closeSnackbar, enqueueSnackbar, SnackbarKey, VariantType } from 'notistack';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { usePythonConverter } from '../../../../PythonConverter/PythonConverterService';
+import {
+	HierarchyValidationResult,
+	ZoneValidationResult
+} from '../../../../PythonConverter/PythonWorker';
+import { SimulatorType } from '../../../../types/RequestTypes';
+import { useSignal } from '../../../../util/hooks/signals';
+import { YaptideEditor } from '../../../js/YaptideEditor';
+
+function formatZoneProblems({ overlaps, outside_world }: ZoneValidationResult): string[] {
+	return [
+		...overlaps.map(([a, b]) => `Zones "${a}" and "${b}" overlap`),
+		...outside_world.map(zone => `Zone "${zone}" sticks out of the World Zone`)
+	];
+}
+
+function formatHierarchyProblems({
+	overlaps,
+	outside_parent
+}: HierarchyValidationResult): string[] {
+	return [
+		...overlaps.map(([a, b]) => `Figures "${a}" and "${b}" overlap`),
+		...outside_parent.map(
+			([figure, parent]) => `Figure "${figure}" sticks out of its parent "${parent}"`
+		)
+	];
+}
+
+function showMessage(lines: string[], variant: VariantType): SnackbarKey {
+	return enqueueSnackbar(<span style={{ whiteSpace: 'pre-line' }}>{lines.join('\n')}</span>, {
+		variant,
+		persist: true,
+		action: key => (
+			<IconButton
+				aria-label='close'
+				color='inherit'
+				size='small'
+				onClick={() => closeSnackbar(key)}>
+				<CloseIcon fontSize='small' />
+			</IconButton>
+		)
+	});
+}
+
+export function CheckOverlapsButton({ editor }: { editor: YaptideEditor }) {
+	const { isConverterReady, validateZones, validateHierarchy } = usePythonConverter();
+	const [isChecking, setIsChecking] = useState(false);
+	const messageKey = useRef<SnackbarKey | undefined>(undefined);
+
+	const closeMessage = useCallback(() => {
+		if (messageKey.current !== undefined) closeSnackbar(messageKey.current);
+		messageKey.current = undefined;
+	}, []);
+
+	useSignal(editor, ['editorCleared', 'projectChanged'], closeMessage);
+
+	// the sidebar is unmounted on other tabs, so the message is closed when leaving the editor
+	useEffect(() => closeMessage, [closeMessage]);
+
+	const handleClick = async () => {
+		closeMessage();
+		setIsChecking(true);
+
+		try {
+			const editorJson = editor.toSerialized();
+			const problems =
+				editor.contextManager.currentSimulator === SimulatorType.GEANT4
+					? formatHierarchyProblems(await validateHierarchy(editorJson))
+					: formatZoneProblems(await validateZones(editorJson));
+
+			messageKey.current =
+				problems.length === 0
+					? showMessage(['No overlaps found'], 'success')
+					: showMessage(problems, 'warning');
+		} catch (e) {
+			console.error(e);
+			messageKey.current = showMessage(['Could not check overlaps'], 'error');
+		} finally {
+			setIsChecking(false);
+		}
+	};
+
+	return (
+		<Button
+			variant='contained'
+			size='small'
+			startIcon={<FactCheckIcon />}
+			disableElevation
+			disabled={!isConverterReady || isChecking}
+			onClick={handleClick}>
+			{isChecking ? 'Checking...' : 'Check overlaps'}
+		</Button>
+	);
+}

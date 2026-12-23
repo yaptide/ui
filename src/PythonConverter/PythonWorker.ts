@@ -10,6 +10,18 @@ import { SimulationInputFiles } from '../types/ResponseTypes';
 // CND method is suggested in https://pyodide.org/en/stable/usage/downloading-and-deploying.html
 importScripts('https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js');
 
+/** Names of zones that overlap or stick out of the World Zone, found by the converter. */
+export interface ZoneValidationResult {
+	overlaps: [string, string][];
+	outside_world: string[];
+}
+
+/** Names of sibling figures that overlap and of figures sticking out of their parent, found by the converter. */
+export interface HierarchyValidationResult {
+	overlaps: [string, string][];
+	outside_parent: [string, string][];
+}
+
 export interface PythonWorker {
 	initPyodide: (onReady: () => void) => void;
 	close: () => void;
@@ -22,6 +34,8 @@ export interface PythonWorker {
 	) => Promise<Map<keyof RemoveIndex<SimulationInputFiles>, string>>;
 	detectSimulators: (files: Record<string, string>) => unknown;
 	requiredInputFiles: () => unknown;
+	validateZones: (editorJson: EditorJson) => ZoneValidationResult;
+	validateHierarchy: (editorJson: EditorJson) => HierarchyValidationResult;
 }
 
 const pythonCheckConverterCode = `
@@ -117,6 +131,28 @@ print(micropip.list())
 				'from converter.api import REQUIRED_INPUT_FILES\nREQUIRED_INPUT_FILES'
 			)
 		);
+	}
+
+	private validateZonesInPython?: (editorJson: object) => PyProxy;
+
+	validateZones(editorJson: object) {
+		this.validateZonesInPython ??= self.pyodide.runPython(
+			'from converter.api import validate_zones\nlambda editor_json: validate_zones(editor_json.to_py())'
+		);
+
+		return toJsAndDestroy(this.validateZonesInPython!(editorJson)) as ZoneValidationResult;
+	}
+
+	private validateHierarchyInPython?: (editorJson: object) => PyProxy;
+
+	validateHierarchy(editorJson: object) {
+		this.validateHierarchyInPython ??= self.pyodide.runPython(
+			'from converter.api import validate_hierarchy\nlambda editor_json: validate_hierarchy(editor_json.to_py())'
+		);
+
+		return toJsAndDestroy(
+			this.validateHierarchyInPython!(editorJson)
+		) as HierarchyValidationResult;
 	}
 }
 
