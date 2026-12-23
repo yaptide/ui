@@ -165,6 +165,7 @@ export function createHttpTelemetry(
 			const attributes = {
 				method: request.method,
 				route,
+				status_class: 'failed',
 				error: error.name,
 				retries: retryCount
 			};

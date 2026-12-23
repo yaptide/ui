@@ -7,8 +7,8 @@ import {
 	TTFBThresholds
 } from 'web-vitals';
 
-import type { MetricSummary } from './diagnosticsBuffer';
-import { stripProjectValues } from './privacy';
+import type { MetricSummary, TelemetryEntry } from './diagnosticsBuffer';
+import { exceptionType, stripProjectValues } from './privacy';
 import type { DiagnosticsReport } from './report';
 import { WEB_VITAL_PREFIX } from './webVitals';
 
@@ -68,13 +68,38 @@ export function formatValue(value: number | undefined, unit?: string): string {
 
 export const ISSUE_URL = 'https://github.com/yaptide/ui/issues/new';
 
-// GitHub and proxies reject longer URLs; Polish and other non-ASCII text grows several times
-// when encoded, so the limit is on the encoded URL
-const MAX_ISSUE_URL_LENGTH = 6000;
+// GitHub sends a signed-out user to the login page with the link encoded once more in
+// `return_to`, and drops the link when that is longer than about 7600 characters
+const MAX_RETURN_TO_LENGTH = 7000;
 const MAX_ERROR_LINE_LENGTH = 200;
+const MAX_ERRORS_IN_ISSUE = 5;
 
 const shorten = (text: string, max: number) =>
 	text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+// the issue is public: messages that can name parts of the project give only their exception type
+const errorLine = (entry: TelemetryEntry) =>
+	`\`${entry.name}\`: ${
+		entry.projectData
+			? (exceptionType(entry.message ?? '') ?? 'Error')
+			: shorten(stripProjectValues(entry.message ?? ''), MAX_ERROR_LINE_LENGTH)
+	}`;
+
+function recentErrors(entries: readonly TelemetryEntry[]) {
+	const repeats = new Map<string, number>();
+
+	entries.forEach(entry => {
+		const line = errorLine(entry);
+		const count = (repeats.get(line) ?? 0) + 1;
+
+		repeats.delete(line);
+		repeats.set(line, count);
+	});
+
+	return Array.from(repeats)
+		.slice(-MAX_ERRORS_IN_ISSUE)
+		.map(([line, count]) => (count > 1 ? `- ${line} (×${count})` : `- ${line}`));
+}
 
 const vitalLine = (summary: MetricSummary | undefined, name: string) =>
 	summary ? `${name} ${formatValue(summary.last, summary.unit)}` : undefined;
@@ -84,14 +109,8 @@ const vitalLine = (summary: MetricSummary | undefined, name: string) =>
  * The user sees and can edit everything before submitting it.
  */
 export function buildIssueUrl(report: DiagnosticsReport): string {
-	const errors = report.recentEvents
-		.filter(entry => entry.level === 'error' || entry.level === 'fatal')
-		.slice(-5)
-		// the issue is public: without the project's names and values, and short
-		.map(
-			entry =>
-				`- \`${entry.name}\`: ${shorten(stripProjectValues(entry.message ?? ''), MAX_ERROR_LINE_LENGTH)}`
-		);
+	const errorEntries = report.recentEvents.filter(entry => entry.kind === 'error');
+	const errors = recentErrors(errorEntries);
 
 	const vitals = WEB_VITALS.map(({ name }) =>
 		vitalLine(
@@ -116,7 +135,7 @@ export function buildIssueUrl(report: DiagnosticsReport): string {
 		`- Viewport: ${report.browser.viewport}`,
 		vitals.length ? `- Web Vitals: ${vitals.join(', ')}` : undefined,
 		'',
-		`## Recent errors (${report.counts.errors} on this page load)`,
+		`## Recent errors (${errorEntries.length} recorded)`,
 		'',
 		...(errors.length ? errors : ['None recorded.'])
 	]
@@ -129,7 +148,7 @@ export function buildIssueUrl(report: DiagnosticsReport): string {
 	let text = body;
 	let url = urlFor(text);
 
-	while (url.length > MAX_ISSUE_URL_LENGTH) {
+	while (encodeURIComponent(url).length > MAX_RETURN_TO_LENGTH) {
 		text = `${text.slice(0, Math.floor(text.length * 0.9))}…`;
 		url = urlFor(text);
 	}
