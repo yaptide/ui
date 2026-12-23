@@ -20,6 +20,7 @@ export interface ViewportClippedView {
 	gui: GUI;
 	planeHelper: THREE.PlaneHelper;
 	detachSignals: () => void;
+	destroy: () => void;
 	reset: () => void;
 	configurationToJson: () => ClippedViewConfigurationJson;
 	fromConfigurationJson: (config: ClippedViewConfigurationJson) => void;
@@ -254,6 +255,12 @@ export function ViewportClippedViewCSG<
 		signalGeometryAdded.remove(updateMeshIntersection);
 		signalGeometryRemoved.remove(removeObjectFromMeshIntersection);
 		editor.signals.objectChanged.remove(updateObjectInMeshIntersection);
+	};
+
+	this.destroy = () => {
+		this.detachSignals();
+		this.gui.destroy();
+		this.planeHelper.removeFromParent();
 	};
 
 	this.reset = () => {
