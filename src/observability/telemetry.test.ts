@@ -18,6 +18,7 @@ import {
 } from './telemetry';
 
 const CONFIG: TelemetryConfig = {
+	enabled: true,
 	dsn: 'https://key@glitchtip.example/1',
 	environment: 'test',
 	release: 'yaptide-ui@test',
@@ -452,5 +453,26 @@ describe('randomId', () => {
 		setCrypto(undefined);
 
 		expect(randomId()).not.toBe(randomId());
+	});
+});
+
+describe('with telemetry turned off', () => {
+	it('records and sends nothing, but still runs the measured work', async () => {
+		const sinkFactory = jest.fn(() => Promise.resolve(fakeSink()));
+
+		setConsent('granted');
+		initTelemetry({ config: { ...CONFIG, enabled: false }, sinkFactory });
+		await whenSinkSettled();
+
+		captureError(new Error('lost'));
+		log('error', 'app', 'lost');
+		incrementCounter('counter');
+
+		expect(measure('work', () => 42)).toBe(42);
+		expect(startTimer('timer').end()).toEqual(expect.any(Number));
+		expect(entries()).toHaveLength(0);
+		expect(diagnostics.summaries()).toHaveLength(0);
+		expect(getRemoteReportingStatus()).toBe('unconfigured');
+		expect(sinkFactory).not.toHaveBeenCalled();
 	});
 });

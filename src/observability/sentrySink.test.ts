@@ -38,6 +38,7 @@ beforeEach(() => {
 });
 
 const CONFIG = {
+	enabled: true,
 	dsn: 'https://key@glitchtip.example/1',
 	environment: 'test',
 	release: 'yaptide-ui@test',

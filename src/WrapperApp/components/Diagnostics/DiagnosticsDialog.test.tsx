@@ -15,6 +15,7 @@ import { testIds } from '../../../util/testIds';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
 
 const CONFIG = {
+	enabled: true,
 	dsn: 'https://key@glitchtip.example/1',
 	environment: 'test-env',
 	release: 'yaptide-ui@test',
