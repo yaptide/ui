@@ -17,7 +17,7 @@
 		"@mui/material": "^9.6.0",
 		"@mui/system": "^9.5.0",
 		"@mui/x-data-grid": "^9.19.0",
-		"@sentry/browser": "^11.27.0",
+		"@sentry/browser": "^11.28.0",
 		"@types/jest": "^30.0.0",
 		"@types/react-dom": "^19.3.0",
 		"@types/signals": "^1.0.4",
