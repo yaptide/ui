@@ -113,6 +113,11 @@ export function summarizeMessage(text: string): string {
 		: scrubbed;
 }
 
+const EXCEPTION_TYPE = /(?:^|\s)([A-Z][\w.]*(?:Error|Exception|Warning)):/g;
+
+export const exceptionType = (message: string) =>
+	Array.from(summarizeMessage(message).matchAll(EXCEPTION_TYPE)).at(-1)?.[1];
+
 const MAX_STRIPPED_LENGTH = 300;
 // innermost quoted or bracketed parts, e.g. `'Box 1'`, `[<Filter name=...>]`, `{'x': 1}`
 const QUOTED_OR_BRACKETED = new RegExp(

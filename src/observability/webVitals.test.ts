@@ -1,6 +1,7 @@
 import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 
-import { diagnostics, resetTelemetry } from './telemetry';
+import { readTelemetryConfig } from './config';
+import { diagnostics, initTelemetry, resetTelemetry } from './telemetry';
 import { recordWebVital, reportWebVitals } from './webVitals';
 
 jest.mock('web-vitals', () => ({
@@ -12,6 +13,7 @@ jest.mock('web-vitals', () => ({
 }));
 
 afterEach(async () => {
+	jest.clearAllMocks();
 	await resetTelemetry();
 });
 
@@ -36,5 +38,13 @@ describe('web vitals', () => {
 
 		for (const listen of [onCLS, onINP, onLCP, onFCP, onTTFB])
 			expect(listen).toHaveBeenCalledWith(recordWebVital);
+	});
+
+	it('listens to nothing when telemetry is turned off', () => {
+		initTelemetry({ config: { ...readTelemetryConfig({}), enabled: false } });
+		reportWebVitals();
+
+		for (const listen of [onCLS, onINP, onLCP, onFCP, onTTFB])
+			expect(listen).not.toHaveBeenCalled();
 	});
 });

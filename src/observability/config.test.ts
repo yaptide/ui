@@ -1,5 +1,6 @@
 import {
 	DEFAULT_TRACES_SAMPLE_RATE,
+	parseEnabled,
 	parseList,
 	parseSampleRate,
 	readTelemetryConfig
@@ -11,6 +12,7 @@ describe('readTelemetryConfig', () => {
 			readTelemetryConfig({ REACT_APP_TARGET: 'demo', REACT_APP_DEPLOYMENT: 'dev' })
 		).toEqual(
 			expect.objectContaining({
+				enabled: true,
 				dsn: undefined,
 				environment: 'demo-dev',
 				tracesSampleRate: DEFAULT_TRACES_SAMPLE_RATE,
@@ -62,5 +64,15 @@ describe('parseList', () => {
 	it('splits on commas and skips empty items', () => {
 		expect(parseList(' a, ,b ,')).toEqual(['a', 'b']);
 		expect(parseList(undefined)).toEqual([]);
+	});
+});
+
+describe('parseEnabled', () => {
+	it.each([undefined, '', 'true', '1', 'yes'])('is on for %p', value => {
+		expect(parseEnabled(value)).toBe(true);
+	});
+
+	it.each(['false', 'FALSE', ' 0 ', 'off'])('is off for %p', value => {
+		expect(parseEnabled(value)).toBe(false);
 	});
 });
