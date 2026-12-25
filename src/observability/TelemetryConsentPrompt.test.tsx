@@ -7,6 +7,7 @@ import { initTelemetry, resetTelemetry, whenSinkSettled } from './telemetry';
 import { CONSENT_PROMPT_MESSAGE, TelemetryConsentPrompt } from './TelemetryConsentPrompt';
 
 const CONFIG = {
+	enabled: true,
 	dsn: 'https://key@glitchtip.example/1',
 	environment: 'test',
 	release: 'yaptide-ui@test',

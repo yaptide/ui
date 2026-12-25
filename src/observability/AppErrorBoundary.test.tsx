@@ -2,9 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import * as File from '../util/File';
 import { AppErrorBoundary } from './AppErrorBoundary';
+import { readTelemetryConfig } from './config';
 import { buildDiagnosticsReport } from './report';
 import { rootErrorHandlers } from './rootErrorHandlers';
-import { diagnostics, resetTelemetry } from './telemetry';
+import { diagnostics, initTelemetry, resetTelemetry } from './telemetry';
 
 function Broken(): never {
 	throw new Error('render failed for a@b.co');
@@ -70,6 +71,21 @@ describe('AppErrorBoundary', () => {
 			expect.any(Error),
 			expect.stringContaining('Broken')
 		);
+	});
+
+	it('offers no diagnostics when telemetry is turned off', () => {
+		initTelemetry({ config: { ...readTelemetryConfig({}), enabled: false } });
+		render(
+			<AppErrorBoundary>
+				<Broken />
+			</AppErrorBoundary>,
+			{ onCaughtError: rootErrorHandlers.onCaughtError }
+		);
+
+		expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Copy diagnostics' })).toBeNull();
+		expect(screen.queryByText(/^Session /)).toBeNull();
+		expect(diagnostics.getSnapshot().entries).toHaveLength(0);
 	});
 
 	it('renders its children when nothing fails', () => {

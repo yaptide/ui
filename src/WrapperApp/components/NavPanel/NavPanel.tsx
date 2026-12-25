@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { SyntheticEvent, useMemo } from 'react';
 
 import { useConfig } from '../../../config/ConfigService';
+import { getTelemetryConfig } from '../../../observability/telemetry';
 import { AuthContext, useAuth } from '../../../services/AuthService';
 import { useDialog } from '../../../services/DialogService';
 import { useStore } from '../../../services/StoreService';
@@ -169,17 +170,19 @@ export default function NavPanel(props: NavPanelProps) {
 							type: 'link'
 						}}
 					/>
-					<NavPanelElement
-						menuOption={{
-							label: 'Diagnostics',
-							tooltipLabel: 'Diagnostics',
-							value: 'diagnostics',
-							disabled: false,
-							icon: <MonitorHeartIcon fontSize='large' />
-						}}
-						open={true}
-						handleChange={() => openDiagnostics()}
-					/>
+					{getTelemetryConfig().enabled && (
+						<NavPanelElement
+							menuOption={{
+								label: 'Diagnostics',
+								tooltipLabel: 'Diagnostics',
+								value: 'diagnostics',
+								disabled: false,
+								icon: <MonitorHeartIcon fontSize='large' />
+							}}
+							open={true}
+							handleChange={() => openDiagnostics()}
+						/>
+					)}
 					<NavPanelElement
 						menuOption={{
 							label: deployInfo.commit,

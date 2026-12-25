@@ -1,6 +1,7 @@
 import deployInfo from '../util/identify/deployInfo.json';
 
 export interface TelemetryConfig {
+	enabled: boolean;
 	/** DSN of a Sentry-compatible server (GlitchTip or Sentry). Without it nothing is sent anywhere. */
 	dsn?: string;
 	environment: string;
@@ -36,11 +37,17 @@ export function parseList(raw: string | undefined) {
 		.filter(item => item.length > 0);
 }
 
+const OFF_VALUES = ['false', '0', 'off'];
+
+export const parseEnabled = (raw: string | undefined) =>
+	!OFF_VALUES.includes(raw?.trim().toLowerCase() ?? '');
+
 export function readTelemetryConfig(env: Env = process.env): TelemetryConfig {
 	const target = env.REACT_APP_TARGET === 'demo' ? 'demo' : 'full';
 	const deployment = env.REACT_APP_DEPLOYMENT || 'prod';
 
 	return {
+		enabled: parseEnabled(env.REACT_APP_TELEMETRY),
 		dsn: env.REACT_APP_SENTRY_DSN?.trim() || undefined,
 		environment: env.REACT_APP_TELEMETRY_ENVIRONMENT?.trim() || `${target}-${deployment}`,
 		release: `yaptide-ui@${deployInfo.commit}`,

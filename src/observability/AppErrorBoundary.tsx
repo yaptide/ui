@@ -3,10 +3,11 @@ import { Component, ReactNode, useState } from 'react';
 
 import { saveString } from '../util/File';
 import { buildDiagnosticsReport, reportToJson } from './report';
-import { describeError, getSessionId } from './telemetry';
+import { describeError, getSessionId, getTelemetryConfig } from './telemetry';
 
 export function AppErrorFallback({ error }: { error: unknown }) {
 	const [outcome, setOutcome] = useState<'copied' | 'saved' | 'failed' | undefined>();
+	const { enabled } = getTelemetryConfig();
 
 	const copyReport = async () => {
 		const report = reportToJson(buildDiagnosticsReport());
@@ -49,12 +50,14 @@ export function AppErrorFallback({ error }: { error: unknown }) {
 					sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 12, mb: 1 }}>
 					{describeError(error)}
 				</Typography>
-				<Typography
-					variant='caption'
-					component='p'
-					sx={{ mb: 2 }}>
-					Session {getSessionId()}
-				</Typography>
+				{enabled && (
+					<Typography
+						variant='caption'
+						component='p'
+						sx={{ mb: 2 }}>
+						Session {getSessionId()}
+					</Typography>
+				)}
 				<Stack
 					direction='row'
 					spacing={1}
@@ -65,19 +68,23 @@ export function AppErrorFallback({ error }: { error: unknown }) {
 						onClick={() => window.location.reload()}>
 						Reload
 					</Button>
-					<Button
-						color='error'
-						onClick={copyReport}>
-						Copy diagnostics
-					</Button>
-					<Typography
-						variant='caption'
-						role='status'>
-						{outcome === 'copied' && 'Copied to the clipboard.'}
-						{outcome === 'saved' &&
-							'The clipboard is not available, so the diagnostics were saved as a file.'}
-						{outcome === 'failed' && 'Could not copy or save the diagnostics.'}
-					</Typography>
+					{enabled && (
+						<>
+							<Button
+								color='error'
+								onClick={copyReport}>
+								Copy diagnostics
+							</Button>
+							<Typography
+								variant='caption'
+								role='status'>
+								{outcome === 'copied' && 'Copied to the clipboard.'}
+								{outcome === 'saved' &&
+									'The clipboard is not available, so the diagnostics were saved as a file.'}
+								{outcome === 'failed' && 'Could not copy or save the diagnostics.'}
+							</Typography>
+						</>
+					)}
 				</Stack>
 			</Alert>
 		</Box>
