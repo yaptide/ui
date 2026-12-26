@@ -324,8 +324,7 @@ function ZoneManagerPanel(props: BooleanZoneManagerPanelProps) {
 					borderRight: 1,
 					borderColor: 'divider',
 					minWidth: 30,
-					backgroundColor: theme =>
-						theme.palette.mode === 'dark' ? 'background.paper' : 'secondary.light'
+					backgroundColor: 'background.paper'
 				}}>
 				{algebraDataRef.current.map((row, id) => {
 					return (

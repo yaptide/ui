@@ -6,6 +6,7 @@ import {
 	scrubUrl,
 	scrubValue,
 	setRedactedValues,
+	stripProjectValues,
 	summarizeMessage
 } from './privacy';
 
@@ -125,6 +126,50 @@ describe('summarizeMessage', () => {
 
 	it('keeps short messages as they are', () => {
 		expect(summarizeMessage('Conversion failed')).toBe('Conversion failed');
+	});
+});
+
+describe('stripProjectValues', () => {
+	it('keeps the wording of a converter error without the quoted values', () => {
+		expect(
+			stripProjectValues(
+				"ValueError: No scoring filter with uuid 1 in [Filter(name='Protons', rules=[{'a': 1}])]."
+			)
+		).toBe('ValueError: No scoring filter with uuid 1 in ….');
+
+		expect(stripProjectValues('Unexpected solid figure type: <BoxFigure "My box">')).toBe(
+			'Unexpected solid figure type: …'
+		);
+	});
+
+	it('does not take an apostrophe inside a word for a quote', () => {
+		expect(stripProjectValues("ValueError: Can't find filter 'Protons' in zone")).toBe(
+			"ValueError: Can't find filter … in zone"
+		);
+	});
+
+	it('reduces a Python traceback to its last line first', () => {
+		expect(
+			stripProjectValues(
+				'PythonError: Traceback (most recent call last):\n  File "x.py"\nKeyError: \'Tumour\''
+			)
+		).toBe('PythonError: KeyError: …');
+	});
+
+	it('keeps the exception line of a traceback with a multi-line message', () => {
+		expect(
+			summarizeMessage(
+				'Traceback (most recent call last):\n  File "x.py", line 1\n    run()\nValueError: a\nmore detail\n'
+			)
+		).toBe('ValueError: a');
+	});
+
+	it('takes the exception of the last traceback of chained exceptions', () => {
+		expect(
+			summarizeMessage(
+				'PythonError: Traceback (most recent call last):\n  File "a.py"\nKeyError: x\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File "b.py"\nValueError: y'
+			)
+		).toBe('PythonError: ValueError: y');
 	});
 });
 

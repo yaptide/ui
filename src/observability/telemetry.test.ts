@@ -245,6 +245,20 @@ describe('remote reporting', () => {
 			{ primaries: 10, outcome: 'ok' }
 		);
 	});
+
+	it('keeps metrics marked as not remote in the local buffer only', async () => {
+		const sink = fakeSink();
+		setConsent('granted');
+		initTelemetry({ config: CONFIG, sinkFactory: () => Promise.resolve(sink) });
+		await whenSinkSettled();
+
+		recordMetric('http.client.duration', 20, { unit: 'millisecond', remote: false });
+
+		expect(sink.recordMetric).not.toHaveBeenCalled();
+		expect(diagnostics.summaries()).toEqual([
+			expect.objectContaining({ name: 'http.client.duration', count: 1 })
+		]);
+	});
 });
 
 describe('captureError', () => {
@@ -279,6 +293,19 @@ describe('describeError', () => {
 		expect(describeError('plain')).toBe('plain');
 		expect(describeError({ code: 7 })).toBe('{"code":7}');
 		expect(describeError(undefined)).toBe('undefined');
+	});
+
+	it('keeps the last line of a Python traceback', () => {
+		const error = new Error(
+			'Traceback (most recent call last):\n  File "/lib/converter/api.py", line 10, in run_parser\n    raise ValueError("x")\nValueError: Zone 2 has no material\n'
+		);
+		error.name = 'PythonError';
+
+		expect(describeError(error)).toBe('PythonError: ValueError: Zone 2 has no material');
+	});
+
+	it('shortens very long descriptions', () => {
+		expect(describeError(new Error('x'.repeat(5000)))).toHaveLength(1000);
 	});
 });
 

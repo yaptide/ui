@@ -7,6 +7,7 @@
 import { KyInstance } from 'ky';
 
 import { Estimator } from '../JsRoot/GraphData';
+import { createSimulationOutcomeTracker } from '../observability/simulationTracking';
 import { EditorJson } from '../ThreeEditor/js/EditorJson';
 import { addCustomStoppingPowerTableToEditorJSON } from '../ThreeEditor/Simulation/CustomStoppingPower/CustomStoppingPower';
 import { FilterJSON } from '../ThreeEditor/Simulation/Scoring/ScoringFilter';
@@ -198,6 +199,8 @@ export default class RemoteWorkerSimulationService implements SimulationService 
 	statusDataCache: CacheMap<JobStatusData>;
 	resultsCache: CacheMap<JobResults>;
 
+	private observeSimulationStatus = createSimulationOutcomeTracker();
+
 	constructor(authKy: KyInstance) {
 		this.authKy = authKy;
 		this.inputsCache = new CacheMap();
@@ -316,6 +319,17 @@ export default class RemoteWorkerSimulationService implements SimulationService 
 					...response,
 					...info
 				};
+
+				this.observeSimulationStatus({
+					jobId: data.jobId,
+					state: data.jobState,
+					startTime: data.startTime,
+					endTime: data.endTime,
+					attributes: {
+						platform: info.metadata.platform,
+						sim_type: info.metadata.simType
+					}
+				});
 
 				if (!VALID_STATUSES.has(data.jobState)) {
 					return undefined;

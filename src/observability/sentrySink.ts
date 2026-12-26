@@ -25,6 +25,25 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 	return scrubValue({ ...breadcrumb, data });
 }
 
+const EXCEPTION_TYPE = /(?:^|\s)([A-Z][\w.]*(?:Error|Exception|Warning)):/g;
+
+const exceptionType = (message: string) =>
+	Array.from(summarizeMessage(message).matchAll(EXCEPTION_TYPE)).at(-1)?.[1];
+
+/**
+ * A copy of the error with only its exception type as the message: such messages can name
+ * the project's figures, zones or filters, quoted or not, so none of their text is sent.
+ */
+export function withoutProjectValues(error: unknown): unknown {
+	if (!(error instanceof Error)) return exceptionType(String(error)) ?? 'Error';
+
+	const copy = new Error(exceptionType(error.message) ?? error.name);
+	copy.name = error.name;
+	copy.stack = error.stack?.replace(error.message, () => copy.message);
+
+	return copy;
+}
+
 /**
  * Sends telemetry to a Sentry-compatible server (self-hosted GlitchTip or Sentry).
  * `@sentry/browser` is imported here dynamically, so it is a separate chunk that is downloaded
@@ -106,7 +125,7 @@ export async function createSentrySink(
 	});
 
 	return {
-		captureError: (error, { level, area, attributes, handled }) => {
+		captureError: (error, { level, area, attributes, handled, projectData }) => {
 			Sentry.withScope(scope => {
 				scope.setLevel(level);
 				scope.setTag('area', area);
@@ -114,7 +133,7 @@ export async function createSentrySink(
 
 				if (attributes) scope.setContext('details', scrubValue(attributes));
 
-				Sentry.captureException(error);
+				Sentry.captureException(projectData ? withoutProjectValues(error) : error);
 			});
 		},
 		addBreadcrumb: entry => {
