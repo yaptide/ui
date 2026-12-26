@@ -32,10 +32,10 @@ import { SimulationViewMode } from './components/Simulation/SimulationViewSwitch
 import { useRunGeant4LocalWorkerSimulation } from './UseRunGeant4LocalWorkerSimulation';
 import { useRunRemoteWorkerSimulation } from './UseRunRemoteWorkerSimulation';
 
-// Width of the navigation drawer (the desktop grid column and the stacked-layout overlay share it).
+// Width of the navigation drawer (the desktop grid column and the overlay share this value).
 const NAV_DRAWER_WIDTH = 200;
-// Vertical space (px) taken by the header, grid gaps and padding in the stacked (tablet/mobile)
-// layout. Keeps the content row at least a full viewport tall while the sidebar stacks below it.
+// Vertical space (px) taken by the header, grid gaps and padding in the stacked layout (below `md`).
+// Keeps the content row at least a full viewport tall while the sidebar stacks in the row below it.
 const MOBILE_CONTENT_VERTICAL_OFFSET = 180;
 
 const StyledAppGrid = styled(Box)(({ theme }) => ({
@@ -48,12 +48,16 @@ const StyledAppGrid = styled(Box)(({ theme }) => ({
 	gap: 8,
 	padding: 8,
 	boxSizing: 'border-box',
-	// Below `lg` the layout is treated as tablet/mobile: the drawer collapses
-	// (NavPanel becomes an overlay), the sidebar merges into the content column and
-	// drops to a new row below it, so the container height must grow with content.
-	// The threshold is `lg` (not `md`) so that browser zoom ~200%, which shrinks the
-	// CSS viewport width (e.g. 1920px -> 960px), also falls into this layout.
+	// Below `lg` the navigation menu is hidden (NavPanel becomes an overlay), so the drawer
+	// column is dropped and the content takes its place; the sidebar stays next to it.
 	[theme.breakpoints.down('lg')]: {
+		gridTemplateColumns: '[content-start] 1fr [content-end sidebar-start] 370px [sidebar-end]',
+		gridTemplateRows:
+			'[header-start] minmax(52px, auto) [header-end content-start] 1fr [content-end]'
+	},
+	// Below `md` the layout stacks: the sidebar merges into the content column and drops to a
+	// new row below it, so the container height must grow with content.
+	[theme.breakpoints.down('md')]: {
 		height: 'auto',
 		minHeight: '100vh',
 		gridTemplateColumns:
@@ -72,9 +76,10 @@ function WrapperApp() {
 	const { isAuthorized, logout } = useAuth();
 	const [tabsValue, setTabsValue] = useState('editor');
 	const theme = useTheme();
-	const isMobile = useMediaQuery(theme.breakpoints.down('lg'));
+	// Below `lg` the navigation menu collapses into the hamburger button + overlay.
+	const isNavCollapsed = useMediaQuery(theme.breakpoints.down('lg'));
 
-	// Controls visibility of the stacked-layout (tablet/mobile) NavPanel overlay.
+	// Controls visibility of the NavPanel overlay shown when the navigation menu is collapsed.
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
 	const [
@@ -152,8 +157,8 @@ function WrapperApp() {
 	return (
 		<NavDrawerContext value={tabsValue}>
 			<StyledAppGrid>
-				{/* Hamburger button: mobile-only, not tied to a specific tab, hidden while the drawer is open. */}
-				{isMobile && !mobileNavOpen && (
+				{/* Hamburger button: shown while the navigation menu is collapsed (below `lg`), hidden while the drawer is open. */}
+				{isNavCollapsed && !mobileNavOpen && (
 					<IconButton
 						onClick={() => setMobileNavOpen(true)}
 						aria-label='open navigation menu'
@@ -174,7 +179,7 @@ function WrapperApp() {
 					</IconButton>
 				)}
 
-				{!isMobile && (
+				{!isNavCollapsed && (
 					<TabPanel
 						sx={{
 							gridColumn: 'drawer-start / drawer-end',
@@ -187,8 +192,8 @@ function WrapperApp() {
 					</TabPanel>
 				)}
 
-				{/* Mobile NavPanel overlay, closes on backdrop click or tab selection */}
-				{isMobile && (
+				{/* NavPanel overlay (navigation menu collapsed), closes on backdrop click or tab selection */}
+				{isNavCollapsed && (
 					<Drawer
 						anchor='left'
 						open={mobileNavOpen}
@@ -263,13 +268,13 @@ function WrapperApp() {
 					/>
 				</TabPanel>
 
-				{/* Editor sidebar - drops below the content on mobile instead of a full-height column */}
+				{/* Editor sidebar - drops below the content below `md` instead of a full-height column */}
 				<TabPanel
 					sx={{
 						gridColumn: 'sidebar-start / sidebar-end',
 						gridRow: {
 							xs: 'sidebar-row-start / sidebar-row-end',
-							lg: 'header-start / content-end'
+							md: 'header-start / content-end'
 						}
 					}}
 					forTabs={['editor']}>
@@ -296,13 +301,13 @@ function WrapperApp() {
 
 				{/* Simulations sidebar hosts a form to run the simulation and a list of running simulations */}
 				{/* It's also visible in Results screen for quick access to interrupt and rerun the simulation */}
-				{/* Drops below the content on mobile instead of a fixed 370px column */}
+				{/* Drops below the content below `md` instead of a fixed 370px column */}
 				<TabPanel
 					sx={{
 						gridColumn: 'sidebar-start / sidebar-end',
 						gridRow: {
 							xs: 'sidebar-row-start / sidebar-row-end',
-							lg: 'header-start / content-end'
+							md: 'header-start / content-end'
 						}
 					}}
 					forTabs={['simulations', 'inputFiles', 'results']}
