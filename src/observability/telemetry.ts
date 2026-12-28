@@ -1,11 +1,6 @@
 import { readTelemetryConfig, TelemetryConfig } from './config';
 import { getConsent, subscribeConsent } from './consent';
-import {
-	DiagnosticsBuffer,
-	TelemetryAttributes,
-	TelemetryEntry,
-	TelemetryLevel
-} from './diagnosticsBuffer';
+import { DiagnosticsBuffer, TelemetryAttributes, TelemetryLevel } from './diagnosticsBuffer';
 import { isTrackingDisallowedByBrowser, scrubUrl, scrubValue, summarizeMessage } from './privacy';
 import type { ErrorContext, InactiveSpan, TelemetrySink } from './sink';
 
@@ -78,7 +73,7 @@ export const getSessionStartedAt = () => sessionStartedAt;
 export const getTelemetryConfig = () => config;
 
 export function getRemoteReportingStatus(): RemoteReportingStatus {
-	if (!config.dsn) return 'unconfigured';
+	if (!config.enabled || !config.dsn) return 'unconfigured';
 
 	if (isTrackingDisallowedByBrowser()) return 'blocked-by-browser';
 
@@ -169,6 +164,8 @@ export interface CaptureErrorOptions {
 }
 
 export function captureError(error: unknown, options: CaptureErrorOptions = {}) {
+	if (!config.enabled) return;
+
 	// the same error object can reach several handlers (a catch, a React hook, the window)
 	if (typeof error === 'object' && error !== null) {
 		if (capturedErrors.has(error)) return;
@@ -189,7 +186,8 @@ export function captureError(error: unknown, options: CaptureErrorOptions = {}) 
 		level: context.level,
 		name: context.area,
 		message: describeError(error),
-		attributes: { ...context.attributes, handled: context.handled }
+		attributes: { ...context.attributes, handled: context.handled },
+		projectData: context.projectData
 	});
 
 	toSink(target => target.captureError(error, context));
@@ -201,6 +199,8 @@ export function log(
 	message: string,
 	attributes?: TelemetryAttributes
 ) {
+	if (!config.enabled) return;
+
 	const entry = diagnostics.push({
 		kind: 'log',
 		level,
@@ -221,7 +221,7 @@ export interface MetricOptions {
 }
 
 export function recordMetric(name: string, value: number, options: MetricOptions = {}) {
-	if (!Number.isFinite(value)) return;
+	if (!config.enabled || !Number.isFinite(value)) return;
 
 	const attributes = options.attributes && scrubValue(options.attributes);
 
@@ -247,17 +247,15 @@ export const incrementCounter = (name: string, attributes?: TelemetryAttributes)
 const now = () =>
 	typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
 
-function recordSpan(
-	name: string,
-	durationMs: number,
-	attributes: TelemetryAttributes | undefined
-): TelemetryEntry {
+function recordSpan(name: string, durationMs: number, attributes: TelemetryAttributes | undefined) {
+	if (!config.enabled) return;
+
 	const value = Math.round(durationMs);
 
 	// also a metric, so durations reach the server in sessions that record no traces
 	toSink(target => target.recordMetric('distribution', name, value, 'millisecond', attributes));
 
-	return diagnostics.push({
+	diagnostics.push({
 		kind: 'span',
 		level: attributes?.outcome === 'error' ? 'warning' : 'info',
 		name,
@@ -378,7 +376,7 @@ export function initTelemetry(options: InitTelemetryOptions = {}) {
 
 	if (options.sinkFactory) sinkFactory = options.sinkFactory;
 
-	if (!installed && typeof window !== 'undefined') {
+	if (!installed && config.enabled && typeof window !== 'undefined') {
 		window.addEventListener('error', onWindowError);
 		window.addEventListener('unhandledrejection', onUnhandledRejection);
 		unsubscribeConsent = subscribeConsent(syncRemoteSink);

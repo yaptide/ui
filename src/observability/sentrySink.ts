@@ -1,7 +1,7 @@
 import type { Breadcrumb } from '@sentry/browser';
 
 import type { TelemetryConfig } from './config';
-import { scrubUrl, scrubValue, summarizeMessage } from './privacy';
+import { exceptionType, scrubUrl, scrubValue, summarizeMessage } from './privacy';
 import type { TelemetrySink } from './sink';
 
 const PAGE_LOAD_WINDOW_MS = 5000;
@@ -24,11 +24,6 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 
 	return scrubValue({ ...breadcrumb, data });
 }
-
-const EXCEPTION_TYPE = /(?:^|\s)([A-Z][\w.]*(?:Error|Exception|Warning)):/g;
-
-const exceptionType = (message: string) =>
-	Array.from(summarizeMessage(message).matchAll(EXCEPTION_TYPE)).at(-1)?.[1];
 
 /**
  * A copy of the error with only its exception type as the message: such messages can name

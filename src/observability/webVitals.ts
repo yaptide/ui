@@ -1,6 +1,6 @@
 import { Metric, onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 
-import { recordMetric } from './telemetry';
+import { getTelemetryConfig, recordMetric } from './telemetry';
 
 export const WEB_VITAL_PREFIX = 'web_vital.';
 
@@ -16,6 +16,8 @@ export function recordWebVital(
 
 /** Records the Core Web Vitals and the loading milestones of this page load. */
 export function reportWebVitals() {
+	if (!getTelemetryConfig().enabled) return;
+
 	onCLS(recordWebVital);
 	onINP(recordWebVital);
 	onLCP(recordWebVital);

@@ -40,8 +40,6 @@ export interface DiagnosticsReport {
 	recentEvents: TelemetryEntry[];
 }
 
-const MAX_EVENTS_IN_REPORT = 100;
-
 /** Everything the diagnostics buffer knows about this page load, already scrubbed. */
 export function buildDiagnosticsReport(now = Date.now()): DiagnosticsReport {
 	const config = getTelemetryConfig();
@@ -75,7 +73,7 @@ export function buildDiagnosticsReport(now = Date.now()): DiagnosticsReport {
 		},
 		counts: { errors: snapshot.errorCount, warnings: snapshot.warningCount },
 		metrics: diagnostics.summaries(),
-		recentEvents: snapshot.entries.slice(-MAX_EVENTS_IN_REPORT)
+		recentEvents: [...snapshot.entries]
 	});
 }
 
