@@ -8,6 +8,7 @@ import { SpecificEstimator } from '../../../../types/RequestTypes';
 import { EstimatorPagesByDimensions } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
 import { eagerGroups, pageGroups } from '../../../../util/lazyPages';
+import { testIds } from '../../../../util/testIds';
 
 interface EstimatorsTabProps {
 	tabsValue: number;
@@ -139,6 +140,7 @@ const EstimatorsSelect = ({
 						key={`tab_${estimatorName}`}
 						label={estimatorName}
 						value={id}
+						data-testid={testIds.resultsEstimatorTab(id)}
 						onClick={() => handleEstimatorTabChange(id)}
 					/>
 				);

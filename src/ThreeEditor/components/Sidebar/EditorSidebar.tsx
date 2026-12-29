@@ -8,6 +8,7 @@ import { Object3D } from 'three';
 import { StyledTab, StyledTabs } from '../../../shared/components/Tabs/StyledTabs';
 import { SimulatorType } from '../../../types/RequestTypes';
 import { useSignal } from '../../../util/hooks/signals';
+import { testIds } from '../../../util/testIds';
 import { getAddElementButtonProps } from '../../../util/Ui/CommandButtonProps';
 import { Context } from '../../js/EditorContext';
 import { YaptideEditor } from '../../js/YaptideEditor';
@@ -80,16 +81,19 @@ export function EditorSidebar(props: EditorSidebarProps) {
 					icon={<TokenIcon />}
 					label='Geometry'
 					value={'geometry'}
+					data-testid={testIds.editorSidebarTab('geometry')}
 				/>
 				<StyledTab
 					icon={<SpeedIcon />}
 					label='Scoring'
 					value={'scoring'}
+					data-testid={testIds.editorSidebarTab('scoring')}
 				/>
 				<StyledTab
 					icon={<SettingsIcon />}
 					label='Settings'
 					value={'settings'}
+					data-testid={testIds.editorSidebarTab('settings')}
 				/>
 			</StyledTabs>
 			<div>
@@ -106,7 +110,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
 			</div>
 			<div>
 				{selectedTab !== 'settings' ? (
-					<>
+					<Box data-testid={testIds.editorSidebarDetails}>
 						{editor.selected && (
 							<Typography
 								sx={{
@@ -121,9 +125,11 @@ export function EditorSidebar(props: EditorSidebarProps) {
 							editor={editor}
 							boxProps={{ sx: { overflowY: 'auto' } }}
 						/>
-					</>
+					</Box>
 				) : (
-					<Stack spacing={2}>
+					<Stack
+						spacing={2}
+						data-testid={testIds.editorSidebarSettings}>
 						<Box>
 							<Typography
 								sx={{
@@ -197,6 +203,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='figures'
 					sources={sources.figures}
 				/>
 			)
@@ -209,12 +216,14 @@ function getGeometryTabElements(
 				<>
 					<SidebarTreeList
 						editor={editor}
+						testIdScope='world-zone'
 						sources={sources.worldZone}
 						dragDisabled
 					/>
 					<Divider sx={{ marginBottom: t => t.spacing(1) }} />
 					<SidebarTreeList
 						editor={editor}
+						testIdScope='zones'
 						sources={sources.zones}
 					/>
 				</>
@@ -227,6 +236,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='detectors'
 					sources={sources.detectors}
 				/>
 			)
@@ -245,6 +255,7 @@ function getGeometryTabElements(
 						<>
 							<SidebarTreeList
 								editor={editor}
+								testIdScope='special-components-ct'
 								sources={sources.ctCube}
 								dragDisabled
 								sortingDisabled
@@ -255,6 +266,7 @@ function getGeometryTabElements(
 					) : undefined}
 					<SidebarTreeList
 						editor={editor}
+						testIdScope='special-components-beam'
 						sources={sources.beamModulator}
 						dragDisabled
 						sortingDisabled
@@ -273,6 +285,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='hierarchy'
 					sources={sources.figures}
 					nestingAllowed={true}
 				/>
@@ -285,6 +298,7 @@ function getGeometryTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='detectors'
 					sources={sources.detectors}
 				/>
 			)
@@ -319,6 +333,7 @@ function getScoringTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='filters'
 					sources={sources.filters}
 				/>
 			)
@@ -330,6 +345,7 @@ function getScoringTabElements(
 			tree: (
 				<SidebarTreeList
 					editor={editor}
+					testIdScope='outputs'
 					sources={sources.outputs}
 				/>
 			)
