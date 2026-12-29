@@ -16,6 +16,7 @@ import {
 	RequestGetJobStatus,
 	RequestGetPageStatus,
 	RequestPostJob,
+	SimulationPageFilters,
 	SimulatorType
 } from '../types/RequestTypes';
 import {
@@ -32,6 +33,10 @@ import {
 import { FullSimulationData, SimulationService } from '../types/SimulationService';
 import { Geant4DatasetsType } from '../WrapperApp/components/Simulation/Geant4DatasetDownload';
 import { SimulationSourceType } from '../WrapperApp/components/Simulation/RunSimulationForm';
+import {
+	computeDurationMs,
+	JOB_STATE_SORT_PRIORITY
+} from '../WrapperApp/components/Simulation/SimulationList/SimulationListHelpers';
 import { Geant4ResultsFileParser } from './Geant4ResultsFileParser';
 
 type JobId = string;
@@ -39,6 +44,42 @@ type JobId = string;
 interface JobMetadata {
 	title: string;
 	inputType: SimulationSourceType;
+}
+
+function compareNullableNumber(
+	v1: number | undefined,
+	v2: number | undefined,
+	descending: boolean
+): number {
+	if (v1 === undefined && v2 === undefined) return 0;
+	if (v1 === undefined) return 1;
+	if (v2 === undefined) return -1;
+	if (v1 === v2) return 0;
+
+	return descending ? v2 - v1 : v1 - v2;
+}
+
+function compareNullableString(
+	v1: string | undefined,
+	v2: string | undefined,
+	descending: boolean
+): number {
+	const s1 = v1?.trim().toLowerCase();
+	const s2 = v2?.trim().toLowerCase();
+
+	if (!s1 && !s2) return 0;
+	if (!s1) return 1;
+	if (!s2) return -1;
+	if (s1 === s2) return 0;
+
+	return descending ? (s1 > s2 ? -1 : 1) : s1 < s2 ? -1 : 1;
+}
+
+function parseTimestampMs(value?: string): number | undefined {
+	if (!value) return undefined;
+	const parsed = new Date(value).valueOf();
+
+	return Number.isNaN(parsed) ? undefined : parsed;
 }
 
 export default class Geant4LocalWorkerSimulationService implements SimulationService {
@@ -459,28 +500,211 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		};
 	}
 
-	private compareString(s1: string, s2: string, descending = true): number {
-		if (s1 === s2) return 0;
+	private matchesPageFilters(
+		jobId: string,
+		worker: Geant4Worker,
+		allowedStates: Set<StatusState>,
+		filters: SimulationPageFilters | undefined,
+		nowMs: number
+	): boolean {
+		const state = worker.getState() as StatusState;
 
-		return descending ? (s1 > s2 ? -1 : 1) : s1 < s2 ? -1 : 1;
+		if (allowedStates.size > 0 && !allowedStates.has(state)) {
+			return false;
+		}
+
+		if (!filters) return true;
+
+		if (
+			filters.simTypes?.length &&
+			!filters.simTypes.some(simType => simType.toLowerCase() === 'geant4')
+		) {
+			return false;
+		}
+
+		if (
+			filters.platforms?.length &&
+			!filters.platforms.some(platform => platform.toUpperCase() === 'DIRECT')
+		) {
+			return false;
+		}
+
+		const search = filters.search?.trim().toLowerCase();
+
+		if (search) {
+			const title = (this.jobsMetadata[jobId]?.title ?? '').toLowerCase();
+
+			if (!title.includes(search) && !jobId.toLowerCase().includes(search)) {
+				return false;
+			}
+		}
+
+		const startTimeStr = worker.getStartTime()?.toString();
+		const endTimeStr = worker.getEndTime()?.toString();
+		const startMs = parseTimestampMs(startTimeStr);
+		const endMs = parseTimestampMs(endTimeStr);
+
+		if (filters.startTimeFrom) {
+			const fromMs = parseTimestampMs(filters.startTimeFrom);
+
+			if (fromMs !== undefined && (startMs === undefined || startMs < fromMs)) {
+				return false;
+			}
+		}
+
+		if (filters.startTimeTo) {
+			const toMs = parseTimestampMs(filters.startTimeTo);
+
+			if (toMs !== undefined && (startMs === undefined || startMs > toMs)) {
+				return false;
+			}
+		}
+
+		if (filters.endTimeFrom) {
+			const fromMs = parseTimestampMs(filters.endTimeFrom);
+
+			if (fromMs !== undefined && (endMs === undefined || endMs < fromMs)) {
+				return false;
+			}
+		}
+
+		if (filters.endTimeTo) {
+			const toMs = parseTimestampMs(filters.endTimeTo);
+
+			if (toMs !== undefined && (endMs === undefined || endMs > toMs)) {
+				return false;
+			}
+		}
+
+		if (filters.durationMin !== undefined || filters.durationMax !== undefined) {
+			const durationMs = computeDurationMs(startTimeStr, endTimeStr, state, nowMs);
+
+			if (durationMs === undefined) return false;
+			const durationSec = durationMs / 1000;
+
+			if (filters.durationMin !== undefined && durationSec < filters.durationMin) {
+				return false;
+			}
+
+			if (filters.durationMax !== undefined && durationSec > filters.durationMax) {
+				return false;
+			}
+		}
+
+		if (filters.primariesMin !== undefined || filters.primariesMax !== undefined) {
+			const primaries = this.numPrimaries[jobId];
+
+			if (primaries === undefined) return false;
+
+			if (filters.primariesMin !== undefined && primaries < filters.primariesMin) {
+				return false;
+			}
+
+			if (filters.primariesMax !== undefined && primaries > filters.primariesMax) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	private getSortedWorkersEntries(
+		entries: [string, Geant4Worker][],
 		orderType: OrderType,
-		orderBy: OrderBy
+		orderBy: OrderBy,
+		nowMs: number
 	): [string, Geant4Worker][] {
-		const getOrderByFn = orderBy === 'start_time' ? 'getStartTime' : 'getEndTime';
+		const descending = orderType === OrderType.DESCEND;
 
-		return Object.entries(this.workers).sort((w1, w2) => {
-			if (w1[1] === undefined && w2[1] === undefined) {
-				return this.compareString(w1[0], w2[0], orderType === 'descend');
+		return [...entries].sort(([id1, w1], [id2, w2]) => {
+			let cmp = 0;
+
+			switch (orderBy) {
+				case OrderBy.START_TIME:
+					cmp = compareNullableNumber(
+						parseTimestampMs(w1.getStartTime()?.toString()),
+						parseTimestampMs(w2.getStartTime()?.toString()),
+						descending
+					);
+
+					break;
+				case OrderBy.END_TIME:
+					cmp = compareNullableNumber(
+						parseTimestampMs(w1.getEndTime()?.toString()),
+						parseTimestampMs(w2.getEndTime()?.toString()),
+						descending
+					);
+
+					break;
+				case OrderBy.TITLE:
+					cmp = compareNullableString(
+						this.jobsMetadata[id1]?.title,
+						this.jobsMetadata[id2]?.title,
+						descending
+					);
+
+					break;
+				case OrderBy.SIM_TYPE:
+					cmp = compareNullableString('Geant4', 'Geant4', descending);
+
+					break;
+				case OrderBy.PLATFORM:
+					cmp = compareNullableString('DIRECT', 'DIRECT', descending);
+
+					break;
+
+				case OrderBy.JOB_STATE: {
+					const r1 = JOB_STATE_SORT_PRIORITY[w1.getState() ?? ''] ?? 99;
+					const r2 = JOB_STATE_SORT_PRIORITY[w2.getState() ?? ''] ?? 99;
+
+					cmp = descending ? r2 - r1 : r1 - r2;
+
+					break;
+				}
+
+				case OrderBy.DURATION: {
+					const d1 = computeDurationMs(
+						w1.getStartTime()?.toString(),
+						w1.getEndTime()?.toString(),
+						w1.getState() as StatusState,
+						nowMs
+					);
+
+					const d2 = computeDurationMs(
+						w2.getStartTime()?.toString(),
+						w2.getEndTime()?.toString(),
+						w2.getState() as StatusState,
+						nowMs
+					);
+
+					cmp = compareNullableNumber(d1, d2, descending);
+
+					break;
+				}
+
+				case OrderBy.PRIMARIES:
+					cmp = compareNullableNumber(
+						this.numPrimaries[id1],
+						this.numPrimaries[id2],
+						descending
+					);
+
+					break;
+				default:
+					cmp = 0;
 			}
 
-			return this.compareString(
-				w1[1][getOrderByFn]?.() ?? '',
-				w2[1][getOrderByFn]?.() ?? '',
-				orderType === 'descend'
+			if (cmp !== 0) return cmp;
+
+			const startTie = compareNullableNumber(
+				parseTimestampMs(w1.getStartTime()?.toString()),
+				parseTimestampMs(w2.getStartTime()?.toString()),
+				true
 			);
+
+			if (startTie !== 0) return startTie;
+
+			return compareNullableString(id1, id2, true);
 		});
 	}
 
@@ -490,22 +714,30 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		orderType: OrderType,
 		orderBy: OrderBy,
 		jobState: StatusState[],
-		signal?: AbortSignal | undefined
+		signal?: AbortSignal | undefined,
+		filters?: SimulationPageFilters
 	): Promise<ResponseGetPageContents> {
-		const workersEntries = this.getSortedWorkersEntries(orderType, orderBy);
+		const nowMs = Date.now();
 		const allowedStates = new Set(jobState);
-		const filteredWorkersEntries = workersEntries.filter(([, w]) => {
-			return allowedStates.has(w.getState() as StatusState);
-		});
+		const filteredWorkersEntries = Object.entries(this.workers).filter(([jobId, worker]) =>
+			this.matchesPageFilters(jobId, worker, allowedStates, filters, nowMs)
+		);
 
-		const paginatedWorkersEntries = filteredWorkersEntries.slice(
+		const sortedWorkersEntries = this.getSortedWorkersEntries(
+			filteredWorkersEntries,
+			orderType,
+			orderBy,
+			nowMs
+		);
+
+		const paginatedWorkersEntries = sortedWorkersEntries.slice(
 			pageSize * (pageIdx - 1),
 			pageSize * pageIdx
 		);
 
 		return {
-			pageCount: Math.ceil(filteredWorkersEntries.length / pageSize),
-			simulationsCount: filteredWorkersEntries.length,
+			pageCount: Math.ceil(sortedWorkersEntries.length / pageSize),
+			simulationsCount: sortedWorkersEntries.length,
 			simulations: paginatedWorkersEntries.map(([jobId, worker]) => ({
 				jobId,
 				title: this.jobsMetadata[jobId]?.title,

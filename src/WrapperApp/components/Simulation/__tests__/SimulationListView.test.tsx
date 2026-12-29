@@ -1,14 +1,20 @@
 import { act, ReactNode } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 
+import Geant4LocalWorkerSimulationService from '../../../../services/Geant4LocalWorkerSimulationService';
 import { OrderBy, OrderType } from '../../../../types/RequestTypes';
 import { JobStatusData, StatusState, ValidStatusStates } from '../../../../types/ResponseTypes';
 import { PaginatedSimulationCardGrid } from '../SimulationCardGrid';
 import { SimulationListFilters } from '../SimulationList/SimulationListFilters';
 import {
+	buildPageFiltersFromQueryState,
 	computeDurationMs,
+	DEFAULT_SIMULATION_QUERY_STATE,
 	formatSimulatorLabel,
-	STATUS_FILTER_TO_STATES
+	hasActiveSimulationFilters,
+	resetSimulationFilters,
+	STATUS_FILTER_TO_STATES,
+	validateRangeFilters
 } from '../SimulationList/SimulationListHelpers';
 import { SimulationListView } from '../SimulationList/SimulationListView';
 import { SimulationViewSwitcher } from '../SimulationViewSwitcher';
@@ -18,6 +24,8 @@ const mockOnClickInputFiles = jest.fn();
 const mockOnClickShowError = jest.fn();
 const mockOnClickSaveToFile = jest.fn();
 const mockOnClickLoadToEditor = jest.fn();
+
+jest.mock('../../../../Geant4Worker/Geant4Worker', () => jest.fn());
 
 jest.mock('../../../../services/StoreService', () => ({
 	useStore: () => ({
@@ -386,7 +394,7 @@ describe('SimulationListView', () => {
 		expect(bodyStyle.paddingRight).toBe('0px');
 	});
 
-	test('Started header drives server orderBy and orderType via onOrderChange', () => {
+	test('all main column headers drive server orderBy and orderType via onOrderChange', () => {
 		const onOrderChange = jest.fn();
 
 		renderNode(
@@ -399,9 +407,9 @@ describe('SimulationListView', () => {
 			/>
 		);
 
-		const getStartedButton = () =>
+		const getHeaderSortButton = (label: string) =>
 			Array.from(container.querySelectorAll('thead th span[role="button"]')).find(el =>
-				el.textContent?.includes('Started')
+				el.textContent?.includes(label)
 			) as HTMLElement | undefined;
 
 		const startedTh = Array.from(container.querySelectorAll('thead th')).find(th =>
@@ -411,8 +419,24 @@ describe('SimulationListView', () => {
 		expect(startedTh?.getAttribute('aria-sort')).toBe('descending');
 
 		// Clicking active Started (DESCEND) toggles to ASCEND
-		act(() => getStartedButton()?.click());
+		act(() => getHeaderSortButton('Started')?.click());
 		expect(onOrderChange).toHaveBeenCalledWith(OrderType.ASCEND, OrderBy.START_TIME);
+
+		// Clicking other sortable columns requests the right OrderBy and default OrderType
+		const expectedColumns: Array<[string, OrderBy, OrderType]> = [
+			['Simulation', OrderBy.TITLE, OrderType.ASCEND],
+			['Simulator', OrderBy.SIM_TYPE, OrderType.ASCEND],
+			['Platform', OrderBy.PLATFORM, OrderType.ASCEND],
+			['Status', OrderBy.JOB_STATE, OrderType.ASCEND],
+			['Primaries & Tasks', OrderBy.PRIMARIES, OrderType.DESCEND],
+			['Duration', OrderBy.DURATION, OrderType.DESCEND]
+		];
+
+		for (const [label, expectedOrderBy, expectedOrderType] of expectedColumns) {
+			onOrderChange.mockClear();
+			act(() => getHeaderSortButton(label)?.click());
+			expect(onOrderChange).toHaveBeenCalledWith(expectedOrderType, expectedOrderBy);
+		}
 
 		// When sorted by END_TIME in footer, Started header is inactive and clicking switches back to START_TIME DESCEND
 		onOrderChange.mockClear();
@@ -427,7 +451,7 @@ describe('SimulationListView', () => {
 		);
 
 		expect(startedTh?.getAttribute('aria-sort')).toBeNull();
-		act(() => getStartedButton()?.click());
+		act(() => getHeaderSortButton('Started')?.click());
 		expect(onOrderChange).toHaveBeenCalledWith(OrderType.DESCEND, OrderBy.START_TIME);
 	});
 
@@ -474,14 +498,16 @@ describe('SimulationListFilters', () => {
 		container.remove();
 	});
 
-	test('renders status pills without per-page counts, toggles status, and displays backend total range', () => {
-		const onStatusFilterChange = jest.fn();
+	test('renders status, simulator, platform pills without per-page counts, and displays backend total range', () => {
+		const onFiltersChange = jest.fn();
+		const onResetFilters = jest.fn();
 
 		renderNode(
 			root,
 			<SimulationListFilters
-				statusFilter='all'
-				onStatusFilterChange={onStatusFilterChange}
+				queryState={DEFAULT_SIMULATION_QUERY_STATE}
+				onFiltersChange={onFiltersChange}
+				onResetFilters={onResetFilters}
 				totalCount={27}
 				displayedCount={10}
 				pageIdx={2}
@@ -491,11 +517,13 @@ describe('SimulationListFilters', () => {
 
 		expect(container.textContent).toContain('Showing 11–20 of 27 simulations');
 
-		const group = container.querySelector('[aria-label="Filter by status"]');
-		const pills = Array.from(group?.querySelectorAll('[role="button"]') ?? []) as HTMLElement[];
+		const statusGroup = container.querySelector('[aria-label="Filter by status"]');
+		const statusPills = Array.from(
+			statusGroup?.querySelectorAll('[role="button"]') ?? []
+		) as HTMLElement[];
 
 		// Pill labels do not include misleading current-page count badges
-		expect(pills.map(p => p.textContent)).toEqual([
+		expect(statusPills.map(p => p.textContent)).toEqual([
 			'All',
 			'Running',
 			'Pending',
@@ -504,16 +532,44 @@ describe('SimulationListFilters', () => {
 			'Canceled'
 		]);
 
-		act(() => pills[4].click());
-		expect(onStatusFilterChange).toHaveBeenCalledWith('failed');
+		act(() => statusPills[4].click());
+		expect(onFiltersChange).toHaveBeenCalledWith({ statusFilter: 'failed' });
 
-		// Clicking already-active status pill toggles back to 'all'
-		onStatusFilterChange.mockClear();
+		// Simulator pills derived from SimulatorType
+		const simGroup = container.querySelector('[aria-label="Filter by simulator"]');
+		const simPills = Array.from(
+			simGroup?.querySelectorAll('[role="button"]') ?? []
+		) as HTMLElement[];
+
+		expect(simPills.map(p => p.textContent)).toEqual([
+			'All',
+			'SHIELD-HIT12A',
+			'Fluka',
+			'Geant4'
+		]);
+		onFiltersChange.mockClear();
+		act(() => simPills[2].click());
+		expect(onFiltersChange).toHaveBeenCalledWith({ simulatorFilter: 'fluka' });
+
+		// Platform pills
+		const platformGroup = container.querySelector('[aria-label="Filter by platform"]');
+		const platformPills = Array.from(
+			platformGroup?.querySelectorAll('[role="button"]') ?? []
+		) as HTMLElement[];
+
+		expect(platformPills.map(p => p.textContent)).toEqual(['All', 'DIRECT', 'BATCH']);
+		onFiltersChange.mockClear();
+		act(() => platformPills[2].click());
+		expect(onFiltersChange).toHaveBeenCalledWith({ platformFilter: 'BATCH' });
+
+		// Clicking already-active status pill toggles back to 'all', and Reset calls onResetFilters
+		onFiltersChange.mockClear();
 		renderNode(
 			root,
 			<SimulationListFilters
-				statusFilter='failed'
-				onStatusFilterChange={onStatusFilterChange}
+				queryState={{ ...DEFAULT_SIMULATION_QUERY_STATE, statusFilter: 'failed' }}
+				onFiltersChange={onFiltersChange}
+				onResetFilters={onResetFilters}
 				totalCount={3}
 				displayedCount={3}
 				pageIdx={1}
@@ -528,17 +584,210 @@ describe('SimulationListFilters', () => {
 		).find(el => el.textContent === 'Failed') as HTMLElement | undefined;
 
 		act(() => activeFailedPill?.click());
-		expect(onStatusFilterChange).toHaveBeenCalledWith('all');
+		expect(onFiltersChange).toHaveBeenCalledWith({ statusFilter: 'all' });
 
-		// Reset button calls onStatusFilterChange('all')
-		onStatusFilterChange.mockClear();
 		const resetBtn = Array.from(container.querySelectorAll('button')).find(
 			b => b.textContent === 'Reset'
 		);
 
 		expect(resetBtn).toBeDefined();
 		act(() => resetBtn?.click());
-		expect(onStatusFilterChange).toHaveBeenCalledWith('all');
+		expect(onResetFilters).toHaveBeenCalledTimes(1);
+	});
+
+	test('expands range filters drawer and shows validation error for inverted ranges', () => {
+		const onFiltersChange = jest.fn();
+		const onResetFilters = jest.fn();
+
+		renderNode(
+			root,
+			<SimulationListFilters
+				queryState={{
+					...DEFAULT_SIMULATION_QUERY_STATE,
+					durationFrom: '100',
+					durationTo: '20',
+					durationUnit: 'sec'
+				}}
+				onFiltersChange={onFiltersChange}
+				onResetFilters={onResetFilters}
+				totalCount={5}
+				displayedCount={5}
+				pageIdx={1}
+				pageSize={10}
+			/>
+		);
+
+		// Collapsed state displays badge count and summary chip
+		expect(container.textContent).toContain('Filters (1)');
+		expect(container.textContent).toContain('Duration: 100 – 20 sec');
+
+		const toggleBtn = Array.from(container.querySelectorAll('button')).find(b =>
+			b.textContent?.includes('Filters (1)')
+		);
+
+		expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+		act(() => toggleBtn?.click());
+		expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+		expect(container.textContent).toContain('Min must be ≤ Max');
+	});
+});
+
+describe('SimulationListHelpers filter builders & validation', () => {
+	test('maps query state to backend page filters and validates From > To', () => {
+		const filters = buildPageFiltersFromQueryState({
+			...DEFAULT_SIMULATION_QUERY_STATE,
+			simulatorFilter: 'fluka',
+			platformFilter: 'BATCH',
+			searchQuery: '  proton  ',
+			durationFrom: '2',
+			durationTo: '5',
+			durationUnit: 'min',
+			primariesFrom: '1000',
+			primariesTo: '50000'
+		});
+
+		expect(filters).toEqual({
+			simTypes: ['fluka'],
+			platforms: ['BATCH'],
+			search: 'proton',
+			durationMin: 120,
+			durationMax: 300,
+			primariesMin: 1000,
+			primariesMax: 50000
+		});
+
+		const invertedState = {
+			...DEFAULT_SIMULATION_QUERY_STATE,
+			startDateFrom: '2026-12-10T12:00',
+			startDateTo: '2026-12-09T12:00',
+			primariesFrom: '5000',
+			primariesTo: '1000'
+		};
+
+		const errors = validateRangeFilters(invertedState);
+
+		expect(errors.startDateError).toBeDefined();
+		expect(errors.primariesError).toBeDefined();
+
+		const builtInverted = buildPageFiltersFromQueryState(invertedState);
+
+		expect(builtInverted.startTimeFrom).toBeUndefined();
+		expect(builtInverted.primariesMin).toBeUndefined();
+
+		expect(hasActiveSimulationFilters(DEFAULT_SIMULATION_QUERY_STATE)).toBe(false);
+		expect(hasActiveSimulationFilters(invertedState)).toBe(true);
+
+		const reset = resetSimulationFilters({
+			...invertedState,
+			orderBy: OrderBy.DURATION,
+			orderType: OrderType.ASCEND,
+			pageSize: 18
+		});
+
+		expect(hasActiveSimulationFilters(reset)).toBe(false);
+		expect(reset.orderBy).toBe(OrderBy.DURATION);
+		expect(reset.orderType).toBe(OrderType.ASCEND);
+		expect(reset.pageSize).toBe(18);
+	});
+});
+
+describe('Geant4LocalWorkerSimulationService getPageContents filtering and sorting', () => {
+	const createMockWorker = (state: StatusState, startIso: string, endIso?: string) => ({
+		getState: () => state,
+		getStartTime: () => startIso,
+		getEndTime: () => endIso,
+		getProgress: () => 0,
+		getSimulatedPrimaries: () => 0
+	});
+
+	test('filters across all local jobs before pagination and sorts all columns', async () => {
+		const service = new Geant4LocalWorkerSimulationService({} as never);
+		const svcAny = service as unknown as {
+			workers: Record<string, ReturnType<typeof createMockWorker>>;
+			jobsMetadata: Record<string, { title: string; inputType: string }>;
+			numPrimaries: Record<string, number>;
+		};
+
+		svcAny.workers = {
+			'job-a': createMockWorker(
+				StatusState.COMPLETED,
+				'2026-12-01T10:00:00Z',
+				'2026-12-01T10:00:20Z'
+			),
+			'job-b': createMockWorker(StatusState.RUNNING, '2026-12-02T10:00:00Z'),
+			'job-c': createMockWorker(StatusState.CANCELED, '2026-12-03T10:00:00Z')
+		};
+
+		svcAny.jobsMetadata = {
+			'job-a': { title: 'Alpha Proton', inputType: 'editor' },
+			'job-b': { title: 'Gamma Water', inputType: 'editor' },
+			'job-c': { title: 'Beta Carbon', inputType: 'editor' }
+		};
+
+		svcAny.numPrimaries = {
+			'job-a': 2000,
+			'job-b': 50000
+		};
+
+		// Search filter across all jobs
+		const searchRes = await service.getPageContents(
+			1,
+			10,
+			OrderType.DESCEND,
+			OrderBy.START_TIME,
+			ValidStatusStates,
+			undefined,
+			{ search: 'carbon' }
+		);
+
+		expect(searchRes.simulationsCount).toBe(1);
+		expect(searchRes.simulations.map(s => s.jobId)).toEqual(['job-c']);
+
+		// Non-matching simulator filter excludes Geant4 jobs
+		const simRes = await service.getPageContents(
+			1,
+			10,
+			OrderType.DESCEND,
+			OrderBy.START_TIME,
+			ValidStatusStates,
+			undefined,
+			{ simTypes: ['fluka'] }
+		);
+
+		expect(simRes.simulationsCount).toBe(0);
+
+		// Semantic status order: RUNNING -> COMPLETED -> CANCELED
+		const stateRes = await service.getPageContents(
+			1,
+			10,
+			OrderType.ASCEND,
+			OrderBy.JOB_STATE,
+			ValidStatusStates
+		);
+
+		expect(stateRes.simulations.map(s => s.jobId)).toEqual(['job-b', 'job-a', 'job-c']);
+
+		// Primaries sort places job without primaries last regardless of direction
+		const primRes = await service.getPageContents(
+			1,
+			10,
+			OrderType.DESCEND,
+			OrderBy.PRIMARIES,
+			ValidStatusStates
+		);
+
+		expect(primRes.simulations.map(s => s.jobId)).toEqual(['job-b', 'job-a', 'job-c']);
+
+		// Title sort ascending
+		const titleRes = await service.getPageContents(
+			1,
+			10,
+			OrderType.ASCEND,
+			OrderBy.TITLE,
+			ValidStatusStates
+		);
+
+		expect(titleRes.simulations.map(s => s.jobId)).toEqual(['job-a', 'job-c', 'job-b']);
 	});
 });
 

@@ -11,6 +11,19 @@ import { ChangeEvent } from 'react';
 
 import { OrderBy, OrderType } from '../../../types/RequestTypes';
 
+const ORDER_BY_LABELS: Record<OrderBy, string> = {
+	[OrderBy.START_TIME]: 'Start Time',
+	[OrderBy.END_TIME]: 'End Time',
+	[OrderBy.TITLE]: 'Title',
+	[OrderBy.SIM_TYPE]: 'Simulator',
+	[OrderBy.PLATFORM]: 'Platform',
+	[OrderBy.JOB_STATE]: 'Status',
+	[OrderBy.PRIMARIES]: 'Primaries',
+	[OrderBy.DURATION]: 'Duration'
+};
+
+const VALID_ORDER_BY_VALUES = new Set<string>(Object.values(OrderBy));
+
 // ordering was originally split into orderType and orderBy
 // To simplify the UI, they were joined together, without touching internal logic
 // so some mean of translating between 1 and 2 variables is necessary
@@ -20,7 +33,7 @@ const OrderLabeller = {
 	},
 	makeLabel: (orderType: OrderType, orderBy: OrderBy) => {
 		return (
-			(orderBy === OrderBy.START_TIME ? 'Start Time' : 'End Time') +
+			(ORDER_BY_LABELS[orderBy] ?? orderBy) +
 			', ' +
 			(orderType === OrderType.ASCEND ? 'ascending' : 'descending')
 		);
@@ -36,14 +49,19 @@ const OrderLabeller = {
 				orderType = OrderType.DESCEND;
 			}
 
-			if (byStr === OrderBy.END_TIME) {
-				orderBy = OrderBy.END_TIME;
+			if (byStr && VALID_ORDER_BY_VALUES.has(byStr)) {
+				orderBy = byStr as OrderBy;
 			}
 		} catch {}
 
 		return [orderType, orderBy];
 	}
 };
+
+const ORDER_OPTIONS: Array<[OrderType, OrderBy]> = Object.values(OrderBy).flatMap(by => [
+	[OrderType.ASCEND, by] as [OrderType, OrderBy],
+	[OrderType.DESCEND, by] as [OrderType, OrderBy]
+]);
 
 export function SimulationPaginationControls({
 	orderType,
@@ -71,21 +89,17 @@ export function SimulationPaginationControls({
 						onChange={e =>
 							handleOrderChange(...OrderLabeller.fromKey(e.target.value), pageSize)
 						}>
-						<MenuItem
-							value={OrderLabeller.makeKey(OrderType.ASCEND, OrderBy.START_TIME)}>
-							{OrderLabeller.makeLabel(OrderType.ASCEND, OrderBy.START_TIME)}
-						</MenuItem>
-						<MenuItem
-							value={OrderLabeller.makeKey(OrderType.DESCEND, OrderBy.START_TIME)}>
-							{OrderLabeller.makeLabel(OrderType.DESCEND, OrderBy.START_TIME)}
-						</MenuItem>
-						<MenuItem value={OrderLabeller.makeKey(OrderType.ASCEND, OrderBy.END_TIME)}>
-							{OrderLabeller.makeLabel(OrderType.ASCEND, OrderBy.END_TIME)}
-						</MenuItem>
-						<MenuItem
-							value={OrderLabeller.makeKey(OrderType.DESCEND, OrderBy.END_TIME)}>
-							{OrderLabeller.makeLabel(OrderType.DESCEND, OrderBy.END_TIME)}
-						</MenuItem>
+						{ORDER_OPTIONS.map(([type, by]) => {
+							const key = OrderLabeller.makeKey(type, by);
+
+							return (
+								<MenuItem
+									key={key}
+									value={key}>
+									{OrderLabeller.makeLabel(type, by)}
+								</MenuItem>
+							);
+						})}
 					</Select>
 				}
 			/>
@@ -99,7 +113,11 @@ export function SimulationPaginationControls({
 						size='small'
 						onChange={e => handleOrderChange(orderType, orderBy, e.target.value)}>
 						{[6, 10, 14, 18, 22].map(v => (
-							<MenuItem value={v}>{v}</MenuItem>
+							<MenuItem
+								key={v}
+								value={v}>
+								{v}
+							</MenuItem>
 						))}
 					</Select>
 				}

@@ -1,10 +1,20 @@
+import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined';
 import FolderOffIcon from '@mui/icons-material/FolderOff';
-import { Box, CircularProgress, GridProps, Typography, useTheme } from '@mui/material';
+import {
+	Box,
+	Button,
+	CircularProgress,
+	GridProps,
+	Paper,
+	Typography,
+	useTheme
+} from '@mui/material';
 
 import { SimulatorType } from '../../../types/RequestTypes';
 import { JobStatusData, SimulationInfo, SimulationInputFiles } from '../../../types/ResponseTypes';
 import SimulationCard from './SimulationCard/SimulationCard';
 import { SimulationListFilters } from './SimulationList/SimulationListFilters';
+import { hasActiveSimulationFilters } from './SimulationList/SimulationListHelpers';
 import { SimulationListView } from './SimulationList/SimulationListView';
 import {
 	PageNavigationProps,
@@ -16,6 +26,8 @@ import { SimulationViewMode } from './SimulationViewSwitcher';
 
 type SimulationCardGridProps = {
 	simulations?: JobStatusData[];
+	hasActiveFilter?: boolean;
+	onResetFilter?: () => void;
 	handleLoadResults?: (taskId: string | null, simulation: SimulationInfo) => void;
 	handleShowInputFiles?: (inputFiles?: SimulationInputFiles, title?: string) => void;
 	handleDelete?: (jobId: string) => void;
@@ -26,6 +38,8 @@ type SimulationCardGridProps = {
 
 export function SimulationCardGrid({
 	simulations,
+	hasActiveFilter = false,
+	onResetFilter,
 	handleLoadResults,
 	handleDelete,
 	handleCancel,
@@ -34,6 +48,48 @@ export function SimulationCardGrid({
 	goToEditor
 }: SimulationCardGridProps) {
 	const theme = useTheme();
+
+	if (simulations && simulations.length === 0 && hasActiveFilter) {
+		return (
+			<Box
+				sx={{
+					width: '100%',
+					px: theme.spacing(2),
+					py: theme.spacing(2),
+					boxSizing: 'border-box'
+				}}>
+				<Paper
+					variant='outlined'
+					sx={{
+						borderColor: theme.palette.divider,
+						borderRadius: 1,
+						p: 5,
+						display: 'flex',
+						flexDirection: 'column',
+						alignItems: 'center',
+						gap: 1.5,
+						textAlign: 'center'
+					}}>
+					<FilterAltOffOutlinedIcon
+						sx={{ fontSize: 36, color: theme.palette.text.disabled }}
+					/>
+					<Typography
+						variant='subtitle1'
+						color='text.secondary'>
+						No simulations match the current filters
+					</Typography>
+					{onResetFilter && (
+						<Button
+							size='small'
+							variant='outlined'
+							onClick={onResetFilter}>
+							Show all simulations
+						</Button>
+					)}
+				</Paper>
+			</Box>
+		);
+	}
 
 	return (
 		<Box
@@ -109,14 +165,17 @@ export function PaginatedSimulationCardGrid({
 	viewMode = 'grid',
 	...simulationCardGridProps
 }: PaginatedCardGridProps) {
-	const hasActiveFilter = Boolean(filterBarData && filterBarData.statusFilter !== 'all');
+	const hasActiveFilter = Boolean(
+		filterBarData && hasActiveSimulationFilters(filterBarData.queryState)
+	);
 
 	return (
 		<Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
 			{filterBarData && (
 				<SimulationListFilters
-					statusFilter={filterBarData.statusFilter}
-					onStatusFilterChange={filterBarData.handleStatusFilterChange}
+					queryState={filterBarData.queryState}
+					onFiltersChange={filterBarData.handleFiltersChange}
+					onResetFilters={filterBarData.handleResetFilters}
 					totalCount={filterBarData.simulationsCount}
 					displayedCount={simulationCardGridProps.simulations?.length}
 					pageIdx={pageData.pageIdx}
@@ -132,14 +191,14 @@ export function PaginatedSimulationCardGrid({
 						pageData.handleOrderChange(nextOrderType, nextOrderBy, pageData.pageSize)
 					}
 					hasActiveFilter={hasActiveFilter}
-					onResetFilter={
-						filterBarData
-							? () => filterBarData.handleStatusFilterChange('all')
-							: undefined
-					}
+					onResetFilter={filterBarData?.handleResetFilters}
 				/>
 			) : (
-				<SimulationCardGrid {...simulationCardGridProps} />
+				<SimulationCardGrid
+					{...simulationCardGridProps}
+					hasActiveFilter={hasActiveFilter}
+					onResetFilter={filterBarData?.handleResetFilters}
+				/>
 			)}
 			<SimulationPaginationFooter {...pageData} />
 		</Box>

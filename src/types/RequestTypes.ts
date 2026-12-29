@@ -24,7 +24,27 @@ export enum OrderType {
 
 export enum OrderBy {
 	START_TIME = 'start_time',
-	END_TIME = 'end_time'
+	END_TIME = 'end_time',
+	TITLE = 'title',
+	SIM_TYPE = 'sim_type',
+	PLATFORM = 'platform',
+	JOB_STATE = 'job_state',
+	DURATION = 'duration',
+	PRIMARIES = 'primaries'
+}
+
+export interface SimulationPageFilters {
+	simTypes?: string[];
+	platforms?: string[];
+	search?: string;
+	startTimeFrom?: string;
+	startTimeTo?: string;
+	endTimeFrom?: string;
+	endTimeTo?: string;
+	durationMin?: number;
+	durationMax?: number;
+	primariesMin?: number;
+	primariesMax?: number;
 }
 
 export enum SimulatorType {
@@ -125,7 +145,9 @@ export const isEditorJson = (data: any): data is EditorJson => {
 
 export type RequestCancelJob = Flatten<[SimInfoParam, RequestParam]>;
 
-export type RequestGetPageContents = Flatten<[PageParams, RequestParam]>;
+export type RequestGetPageContents = Flatten<
+	[PageParams, RequestParam, [filters?: SimulationPageFilters]]
+>;
 
 export type RequestGetPageStatus = Flatten<
 	[SimInfoArrayParam, CachedDataParams<JobStatusData>, RequestParam]

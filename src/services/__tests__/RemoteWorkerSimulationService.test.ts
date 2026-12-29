@@ -1,6 +1,7 @@
 import { KyInstance } from 'ky';
 
 import { EditorJson } from '../../ThreeEditor/js/EditorJson';
+import { OrderBy, OrderType } from '../../types/RequestTypes';
 import { StatusState } from '../../types/ResponseTypes';
 import RemoteWorkerSimulationService, {
 	recreateRefsInResults
@@ -164,5 +165,48 @@ describe('results of the editor outputs', () => {
 		]);
 		expect(error).toHaveBeenCalledWith('Estimator other matches no output of the simulation');
 		error.mockRestore();
+	});
+});
+
+describe('getPageContents query parameters', () => {
+	test('serializes column sorting and optional filters as snake_case query params', async () => {
+		const { service, requests } = backend([]);
+
+		await service.getPageContents(
+			2,
+			10,
+			OrderType.ASCEND,
+			OrderBy.PRIMARIES,
+			[StatusState.RUNNING, StatusState.COMPLETED],
+			undefined,
+			{
+				simTypes: ['shieldhit', 'fluka'],
+				platforms: ['BATCH'],
+				search: 'proton',
+				startTimeFrom: '2026-12-01T00:00:00.000Z',
+				durationMin: 60,
+				durationMax: 300,
+				primariesMin: 1000,
+				primariesMax: 50000
+			}
+		);
+
+		expect(requests).toHaveLength(1);
+		expect(requests[0].url).toBe('user/simulations');
+		expect(requests[0].searchParams).toEqual({
+			page_idx: 2,
+			page_size: 10,
+			order_type: 'ascend',
+			order_by: 'primaries',
+			job_state: 'RUNNING,COMPLETED',
+			sim_type: 'shieldhit,fluka',
+			platform: 'BATCH',
+			search: 'proton',
+			start_time_from: '2026-12-01T00:00:00.000Z',
+			duration_min: 60,
+			duration_max: 300,
+			primaries_min: 1000,
+			primaries_max: 50000
+		});
 	});
 });

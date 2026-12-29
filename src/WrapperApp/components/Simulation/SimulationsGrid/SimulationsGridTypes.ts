@@ -16,10 +16,7 @@ import {
 	StatusState
 } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
-import {
-	SimulationListQueryState,
-	SimulationStatusFilter
-} from '../SimulationList/SimulationListHelpers';
+import { SimulationListQueryState } from '../SimulationList/SimulationListHelpers';
 import { PageNavigationProps, PageParamProps } from '../SimulationPanelBar';
 import { SimulationViewMode } from '../SimulationViewSwitcher';
 
@@ -44,8 +41,9 @@ export interface SimulationsGridProps {
 }
 
 export interface SimulationsFilterBarProps {
-	statusFilter: SimulationStatusFilter;
-	handleStatusFilterChange: (statusFilter: SimulationStatusFilter) => void;
+	queryState: SimulationListQueryState;
+	handleFiltersChange: (patch: Partial<SimulationListQueryState>) => void;
+	handleResetFilters: () => void;
 	simulationsCount?: number;
 }
 
