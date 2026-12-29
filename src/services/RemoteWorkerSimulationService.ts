@@ -712,18 +712,35 @@ export default class RemoteWorkerSimulationService implements SimulationService 
 	}
 
 	getPageContents(...args: RequestGetPageContents): Promise<ResponseGetPageContents> {
-		const [pageIdx, pageSize, orderType, orderBy, jobState, signal] = args;
+		const [pageIdx, pageSize, orderType, orderBy, jobState, signal, filters] = args;
+
+		const rawParams: Record<string, string | number | undefined> = {
+			pageIdx,
+			pageSize,
+			orderType,
+			orderBy,
+			jobState: jobState.join(','),
+			simType: filters?.simTypes?.length ? filters.simTypes.join(',') : undefined,
+			platform: filters?.platforms?.length ? filters.platforms.join(',') : undefined,
+			search: filters?.search?.trim() || undefined,
+			startTimeFrom: filters?.startTimeFrom,
+			startTimeTo: filters?.startTimeTo,
+			endTimeFrom: filters?.endTimeFrom,
+			endTimeTo: filters?.endTimeTo,
+			durationMin: filters?.durationMin,
+			durationMax: filters?.durationMax,
+			primariesMin: filters?.primariesMin,
+			primariesMax: filters?.primariesMax
+		};
+
+		const definedParams = Object.fromEntries(
+			Object.entries(rawParams).filter(([, value]) => value !== undefined)
+		) as Record<string, string | number>;
 
 		return this.authKy
 			.get(`user/simulations`, {
 				signal,
-				searchParams: camelToSnakeCase({
-					pageIdx,
-					pageSize,
-					orderType,
-					orderBy,
-					jobState: jobState.join(',')
-				})
+				searchParams: camelToSnakeCase(definedParams)
 			})
 			.json<ResponseGetPageContents>();
 	}

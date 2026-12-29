@@ -1,7 +1,7 @@
 import { ChangeEvent, useCallback, useMemo, useRef, useState } from 'react';
 
 import { isFullSimulationData } from '../../../../services/LoaderService';
-import { OrderBy, OrderType } from '../../../../types/RequestTypes';
+import { OrderBy, OrderType, SimulationPageFilters } from '../../../../types/RequestTypes';
 import {
 	currentJobStatusData,
 	JobStatusData,
@@ -11,9 +11,10 @@ import {
 } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
 import {
+	buildPageFiltersFromQueryState,
 	DEFAULT_SIMULATION_QUERY_STATE,
+	resetSimulationFilters,
 	SimulationListQueryState,
-	SimulationStatusFilter,
 	STATUS_FILTER_TO_STATES
 } from '../SimulationList/SimulationListHelpers';
 import { PageNavigationProps, PageParamProps } from '../SimulationPanelBar';
@@ -55,7 +56,8 @@ const SimulationsGridHelpers = (
 	);
 	const queryState = externalQueryState ?? localQueryState;
 	const setQueryState = setExternalQueryState ?? setLocalQueryState;
-	const { statusFilter, orderType, orderBy, pageSize } = queryState;
+	const { orderType, orderBy, pageSize } = queryState;
+	const pageFilters = useMemo(() => buildPageFiltersFromQueryState(queryState), [queryState]);
 
 	const [pageIdx, setPageIdx] = useState(1);
 	const [pageCount, setPageCount] = useState(1);
@@ -63,7 +65,15 @@ const SimulationsGridHelpers = (
 
 	const updateSimulationInfo = useCallback(
 		() =>
-			getPageContents(pageIdx, pageSize, orderType, orderBy, statusStates)
+			getPageContents(
+				pageIdx,
+				pageSize,
+				orderType,
+				orderBy,
+				statusStates,
+				controller.signal,
+				pageFilters
+			)
 				.then(results => {
 					const { simulations, pageCount, simulationsCount } = results;
 					setSimulationInfo([...simulations]);
@@ -82,6 +92,8 @@ const SimulationsGridHelpers = (
 			pageIdx,
 			pageSize,
 			statusStates,
+			controller.signal,
+			pageFilters,
 			setSimulationInfo,
 			setPageCount,
 			setSimulationsStatusData
@@ -193,7 +205,8 @@ const SimulationsGridHelpers = (
 			newPageSize: number = pageSize,
 			newOrderType: OrderType = orderType,
 			newOrderBy: OrderBy = orderBy,
-			newStatusStates: StatusState[] = statusStates
+			newStatusStates: StatusState[] = statusStates,
+			newFilters: SimulationPageFilters = pageFilters
 		) =>
 			getPageContents(
 				newPageIdx,
@@ -201,7 +214,8 @@ const SimulationsGridHelpers = (
 				newOrderType,
 				newOrderBy,
 				newStatusStates,
-				controller.signal
+				controller.signal,
+				newFilters
 			)
 				.then(({ simulations, pageCount, simulationsCount }) => {
 					setSimulationInfo([...simulations]);
@@ -219,6 +233,7 @@ const SimulationsGridHelpers = (
 			orderType,
 			orderBy,
 			statusStates,
+			pageFilters,
 			getPageContents,
 			controller.signal,
 			setSimulationInfo,
@@ -331,10 +346,32 @@ const SimulationsGridHelpers = (
 			...(nextPageSize !== pageSize ? { pageIdx: 1 } : {})
 		});
 
-	const handleStatusFilterChange = (nextStatusFilter: SimulationStatusFilter) => {
-		setQueryState(prev => ({ ...prev, statusFilter: nextStatusFilter }));
+	const handleFiltersChange = (patch: Partial<SimulationListQueryState>) => {
+		const nextQueryState: SimulationListQueryState = { ...queryState, ...patch };
+		setQueryState(prev => ({ ...prev, ...patch }));
 		setPageIdx(1);
-		refreshPage(1, pageSize, orderType, orderBy, STATUS_FILTER_TO_STATES[nextStatusFilter]);
+		refreshPage(
+			1,
+			nextQueryState.pageSize,
+			nextQueryState.orderType,
+			nextQueryState.orderBy,
+			STATUS_FILTER_TO_STATES[nextQueryState.statusFilter],
+			buildPageFiltersFromQueryState(nextQueryState)
+		);
+	};
+
+	const handleResetFilters = () => {
+		const nextQueryState = resetSimulationFilters(queryState);
+		setQueryState(prev => resetSimulationFilters(prev));
+		setPageIdx(1);
+		refreshPage(
+			1,
+			nextQueryState.pageSize,
+			nextQueryState.orderType,
+			nextQueryState.orderBy,
+			STATUS_FILTER_TO_STATES.all,
+			{}
+		);
 	};
 
 	const pageData: PageParamProps & PageNavigationProps = {
@@ -348,8 +385,9 @@ const SimulationsGridHelpers = (
 	};
 
 	const filterBarData: SimulationsFilterBarProps = {
-		statusFilter,
-		handleStatusFilterChange,
+		queryState,
+		handleFiltersChange,
+		handleResetFilters,
 		simulationsCount
 	};
 

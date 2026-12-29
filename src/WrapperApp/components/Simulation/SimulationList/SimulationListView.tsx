@@ -39,6 +39,28 @@ export interface SimulationListViewProps {
 	goToEditor?: () => void;
 }
 
+interface SortableColumnConfig {
+	orderBy: OrderBy;
+	label: string;
+	defaultOrderType: OrderType;
+	align?: 'left' | 'right';
+}
+
+const SORTABLE_COLUMNS: SortableColumnConfig[] = [
+	{ orderBy: OrderBy.TITLE, label: 'Simulation', defaultOrderType: OrderType.ASCEND },
+	{ orderBy: OrderBy.SIM_TYPE, label: 'Simulator', defaultOrderType: OrderType.ASCEND },
+	{ orderBy: OrderBy.PLATFORM, label: 'Platform', defaultOrderType: OrderType.ASCEND },
+	{ orderBy: OrderBy.JOB_STATE, label: 'Status', defaultOrderType: OrderType.ASCEND },
+	{ orderBy: OrderBy.PRIMARIES, label: 'Primaries & Tasks', defaultOrderType: OrderType.DESCEND },
+	{ orderBy: OrderBy.START_TIME, label: 'Started', defaultOrderType: OrderType.DESCEND },
+	{
+		orderBy: OrderBy.DURATION,
+		label: 'Duration',
+		defaultOrderType: OrderType.DESCEND,
+		align: 'right'
+	}
+];
+
 export function SimulationListView({
 	simulations,
 	orderBy,
@@ -55,23 +77,19 @@ export function SimulationListView({
 }: SimulationListViewProps) {
 	const theme = useTheme();
 
-	const isStartedSortActive = orderBy === OrderBy.START_TIME;
-	const startedSortDirection: 'asc' | 'desc' =
-		isStartedSortActive && orderType === OrderType.ASCEND ? 'asc' : 'desc';
-
-	const handleStartedSortClick = () => {
+	const handleColumnSortClick = (column: SortableColumnConfig) => {
 		if (!onOrderChange) return;
 
-		if (isStartedSortActive) {
+		if (orderBy === column.orderBy) {
 			const nextOrderType =
 				orderType === OrderType.ASCEND ? OrderType.DESCEND : OrderType.ASCEND;
 
-			onOrderChange(nextOrderType, OrderBy.START_TIME);
+			onOrderChange(nextOrderType, column.orderBy);
 
 			return;
 		}
 
-		onOrderChange(OrderType.DESCEND, OrderBy.START_TIME);
+		onOrderChange(column.defaultOrderType, column.orderBy);
 	};
 
 	if (!simulations) {
@@ -221,41 +239,48 @@ export function SimulationListView({
 								sx={{ pl: 0.5, pr: 0 }}
 								aria-label='Expand'
 							/>
-							<TableCell>Simulation</TableCell>
-							<TableCell>Simulator</TableCell>
-							<TableCell>Platform</TableCell>
-							<TableCell>Status</TableCell>
-							<TableCell>Primaries &amp; Tasks</TableCell>
-							<TableCell
-								sortDirection={
-									onOrderChange && isStartedSortActive
-										? startedSortDirection
-										: false
-								}>
-								{onOrderChange ? (
-									<TableSortLabel
-										active={isStartedSortActive}
-										direction={startedSortDirection}
-										onClick={handleStartedSortClick}
-										sx={{
-											'color': 'inherit',
-											'&:hover': {
-												color: theme.palette.text.primary
-											},
-											'&.Mui-active': {
-												color: theme.palette.text.primary
-											},
-											'& .MuiTableSortLabel-icon': {
-												fontSize: '1rem'
-											}
-										}}>
-										Started
-									</TableSortLabel>
-								) : (
-									'Started'
-								)}
-							</TableCell>
-							<TableCell align='right'>Duration</TableCell>
+							{SORTABLE_COLUMNS.map(column => {
+								const isActive = orderBy === column.orderBy;
+								const direction: 'asc' | 'desc' = isActive
+									? orderType === OrderType.ASCEND
+										? 'asc'
+										: 'desc'
+									: column.defaultOrderType === OrderType.ASCEND
+										? 'asc'
+										: 'desc';
+
+								return (
+									<TableCell
+										key={column.orderBy}
+										align={column.align}
+										sortDirection={
+											onOrderChange && isActive ? direction : false
+										}>
+										{onOrderChange ? (
+											<TableSortLabel
+												active={isActive}
+												direction={direction}
+												onClick={() => handleColumnSortClick(column)}
+												sx={{
+													'color': 'inherit',
+													'&:hover': {
+														color: theme.palette.text.primary
+													},
+													'&.Mui-active': {
+														color: theme.palette.text.primary
+													},
+													'& .MuiTableSortLabel-icon': {
+														fontSize: '1rem'
+													}
+												}}>
+												{column.label}
+											</TableSortLabel>
+										) : (
+											column.label
+										)}
+									</TableCell>
+								);
+							})}
 							<TableCell align='right'>Actions</TableCell>
 						</TableRow>
 					</TableHead>
