@@ -119,7 +119,7 @@ export function Viewport(
 
 	const setupViewClipPlane = () => {
 		if (viewClipPlane) {
-			viewClipPlane.detachSignals();
+			viewClipPlane.destroy();
 			viewClipPlane = null;
 		}
 

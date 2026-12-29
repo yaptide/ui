@@ -5,6 +5,8 @@ export interface ErrorContext {
 	area: string;
 	attributes?: TelemetryAttributes;
 	handled: boolean;
+	/** the message can contain names or values from the user's project */
+	projectData?: boolean;
 }
 
 export interface InactiveSpan {

@@ -36,10 +36,10 @@ module.exports = function override(webpackConfig) {
 };
 
 // three is ESM-only since r186 (`three.cjs` is a deprecated shim re-exporting `three.module.js`),
-// so Jest has to convert it to CommonJS and should resolve `three` straight to its ES module build
+// and so is ky, so Jest has to convert them to CommonJS and should resolve `three` straight to its ES module build
 module.exports.jest = function overrideJest(jestConfig) {
 	jestConfig.transformIgnorePatterns = [
-		'[/\\\\]node_modules[/\\\\](?!three[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$',
+		'[/\\\\]node_modules[/\\\\](?!(three|ky)[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$',
 		'^.+\\.module\\.(css|sass|scss)$'
 	];
 

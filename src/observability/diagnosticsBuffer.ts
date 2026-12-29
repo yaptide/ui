@@ -19,6 +19,7 @@ export interface TelemetryEntry {
 	value?: number;
 	unit?: string;
 	attributes?: TelemetryAttributes;
+	projectData?: boolean;
 }
 
 export type NewTelemetryEntry = Omit<TelemetryEntry, 'id' | 'timestamp'> & { timestamp?: number };
@@ -33,7 +34,7 @@ export interface MetricSummary {
 	p50: number;
 	p95: number;
 	last: number;
-	/** Entries of this name with `outcome: 'error'` (spans) */
+	/** Failed spans, requests without a response or with a 5xx status, and failed simulations */
 	failures: number;
 }
 
@@ -52,6 +53,12 @@ export function percentile(sorted: readonly number[], p: number) {
 
 	return sorted[Math.min(sorted.length, Math.max(1, rank)) - 1];
 }
+
+const isFailure = ({ outcome, status_class, state }: TelemetryAttributes = {}) =>
+	outcome === 'error' ||
+	status_class === '5xx' ||
+	status_class === 'failed' ||
+	state === 'FAILED';
 
 interface Samples {
 	unit?: string;
@@ -125,7 +132,7 @@ export class DiagnosticsBuffer {
 		samples.values.push(entry.value!);
 		samples.count++;
 
-		if (entry.attributes?.outcome === 'error') samples.failures++;
+		if (isFailure(entry.attributes)) samples.failures++;
 
 		// keep the most recent samples, so percentiles follow the current behaviour
 		if (samples.values.length > this.samplesPerMetric) samples.values.shift();

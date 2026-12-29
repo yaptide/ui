@@ -18,6 +18,7 @@ import {
 } from './telemetry';
 
 const CONFIG: TelemetryConfig = {
+	enabled: true,
 	dsn: 'https://key@glitchtip.example/1',
 	environment: 'test',
 	release: 'yaptide-ui@test',
@@ -245,6 +246,20 @@ describe('remote reporting', () => {
 			{ primaries: 10, outcome: 'ok' }
 		);
 	});
+
+	it('keeps metrics marked as not remote in the local buffer only', async () => {
+		const sink = fakeSink();
+		setConsent('granted');
+		initTelemetry({ config: CONFIG, sinkFactory: () => Promise.resolve(sink) });
+		await whenSinkSettled();
+
+		recordMetric('http.client.duration', 20, { unit: 'millisecond', remote: false });
+
+		expect(sink.recordMetric).not.toHaveBeenCalled();
+		expect(diagnostics.summaries()).toEqual([
+			expect.objectContaining({ name: 'http.client.duration', count: 1 })
+		]);
+	});
 });
 
 describe('captureError', () => {
@@ -271,6 +286,12 @@ describe('captureError', () => {
 
 		expect(entries()).toHaveLength(1);
 	});
+
+	it('marks errors whose message can name parts of the project', () => {
+		captureError(new Error('G4Exception: volume Tumour overlaps'), { projectData: true });
+
+		expect(entries()[0]).toMatchObject({ kind: 'error', projectData: true });
+	});
 });
 
 describe('describeError', () => {
@@ -279,6 +300,19 @@ describe('describeError', () => {
 		expect(describeError('plain')).toBe('plain');
 		expect(describeError({ code: 7 })).toBe('{"code":7}');
 		expect(describeError(undefined)).toBe('undefined');
+	});
+
+	it('keeps the last line of a Python traceback', () => {
+		const error = new Error(
+			'Traceback (most recent call last):\n  File "/lib/converter/api.py", line 10, in run_parser\n    raise ValueError("x")\nValueError: Zone 2 has no material\n'
+		);
+		error.name = 'PythonError';
+
+		expect(describeError(error)).toBe('PythonError: ValueError: Zone 2 has no material');
+	});
+
+	it('shortens very long descriptions', () => {
+		expect(describeError(new Error('x'.repeat(5000)))).toHaveLength(1000);
 	});
 });
 
@@ -419,5 +453,26 @@ describe('randomId', () => {
 		setCrypto(undefined);
 
 		expect(randomId()).not.toBe(randomId());
+	});
+});
+
+describe('with telemetry turned off', () => {
+	it('records and sends nothing, but still runs the measured work', async () => {
+		const sinkFactory = jest.fn(() => Promise.resolve(fakeSink()));
+
+		setConsent('granted');
+		initTelemetry({ config: { ...CONFIG, enabled: false }, sinkFactory });
+		await whenSinkSettled();
+
+		captureError(new Error('lost'));
+		log('error', 'app', 'lost');
+		incrementCounter('counter');
+
+		expect(measure('work', () => 42)).toBe(42);
+		expect(startTimer('timer').end()).toEqual(expect.any(Number));
+		expect(entries()).toHaveLength(0);
+		expect(diagnostics.summaries()).toHaveLength(0);
+		expect(getRemoteReportingStatus()).toBe('unconfigured');
+		expect(sinkFactory).not.toHaveBeenCalled();
 	});
 });

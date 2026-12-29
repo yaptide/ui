@@ -104,6 +104,35 @@ describe('DiagnosticsBuffer', () => {
 		]);
 	});
 
+	it('counts failed requests and simulations as failures', () => {
+		const buffer = new DiagnosticsBuffer();
+
+		[
+			{ status_class: '2xx' },
+			{ status_class: '4xx' },
+			{ status_class: '5xx' },
+			{ status_class: 'failed' },
+			{ status_class: 'aborted' }
+		].forEach(attributes =>
+			buffer.push({ kind: 'metric', level: 'info', name: 'http', value: 1, attributes })
+		);
+
+		['COMPLETED', 'FAILED', 'CANCELED'].forEach(state =>
+			buffer.push({
+				kind: 'metric',
+				level: 'info',
+				name: 'simulation',
+				value: 1,
+				attributes: { state }
+			})
+		);
+
+		expect(buffer.summaries()).toEqual([
+			expect.objectContaining({ name: 'http', count: 5, failures: 2 }),
+			expect.objectContaining({ name: 'simulation', count: 3, failures: 1 })
+		]);
+	});
+
 	it('bases percentiles on the most recent samples but counts all of them', () => {
 		const buffer = new DiagnosticsBuffer(10, 2);
 
