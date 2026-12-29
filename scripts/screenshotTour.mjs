@@ -1,47 +1,36 @@
 #!/usr/bin/env node
-// Screenshot tour po widokach YAPTIDE UI.
+// Screenshots of YAPTIDE UI views (Selenium/Chrome) for documentation.
 //
-// Etapy:
-//   S2 — szkielet skryptu, hardening argumentów, izolowany profil Chrome, zapis PNG.
-//   S3 — nawigacja po zakładkach (clickNav: enabled + aktywny nav + settle).
-//   S4 — wczytywanie przykładów: faza A (macierz kategorii) + faza B (--single-example).
-//   S5 — pod-zakładki edytora (geometry/scoring/settings) + dialog eksportu PNG.
-//   S6 — Results: pętla estymatorów (results-estimator-tab-*).
-//   S7 — stabilizacja: --only (filtr kroków), --cdp-viewport (dokładny viewport), idempotencja.
-//   S9 — zrzuty pojedynczych komponentów (panel Details per sekcja) oraz długie zrzuty
-//        scrollowanych paneli (Settings) — chwilowe rozszerzenie kontenerów i „bleed” boxu
-//        (inline style, przywracane; nie ruszamy węzłów Reacta).
+// Default mode (baseline): loads the examples from `--examples` and shoots every step.
+// `--views=<n1,...>` filters steps: examples, editor, editor-export, editor-details,
+// editor-settings-full, simulations, input-files, results, about (no flag = all).
 //
-// Uruchomienie (aplikacja demo musi działać — `npm run dev`):
-//   npm run screenshots            # okno na realnym GPU (zalecane)
-//   npm run screenshots:headless   # headless (swiftshader; 3D może być czarne)
+// `--interactive` mode: opens a controlled browser at `--url`; the user sets the state
+// (login, project, simulator, results) and types `start`. The tour detects the active simulator
+// and available views, shoots them, then returns to the prompt (loop until `done`).
+// Details sections are shot per element (`editor-<sim>-<tab>-<scope>-details-<element>`).
+// Output: `<out>/live`. Requires a terminal and windowed mode.
 //
-// Filtr kroków (S7): --views=<k1,k2,...>, gdzie kroki to:
-//   examples, editor, editor-export, editor-details, editor-settings-full,
-//   simulations, input-files, results, about.
-// Bez flagi uruchamiane są wszystkie kroki. Przekazywanie flag przez npm jest zawodne na
-// Windows (PowerShell zjada `--`, a npm i tak traktuje je jak własny config), dlatego:
-//   node scripts/screenshotTour.mjs --views=results,about   # uniwersalne (zalecane)
-//   npm run screenshots -- --views=results,about            # bash/zsh (nie PowerShell)
-// `--only` to alias dla wywołania node (przez npm koliduje z własną flagą npm `--only`).
-//
-// Dokładny viewport (S7): --cdp-viewport ustawia CSS viewport = --size przez CDP,
-// niezależnie od chromu okna; wtedy --size opisuje widok, a nie rozmiar okna.
+// Run (the app must be running — `npm run dev` or `npm start`):
+//   npm run screenshots            # windowed on a real GPU (recommended)
+//   npm run screenshots:headless   # headless (swiftshader; 3D may be black)
+//   npm run screenshots:interactive
+// `--cdp-viewport` sets the CSS viewport = `--size` via CDP (independent of the window frame).
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 import { Builder, By, Key, until } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome.js';
 
-// Domyślny katalog wynikowy = ui/screenshots, niezależnie od CWD
-// (`npm run screenshots` uruchamia się w katalogu `ui`).
+// Default output directory: ui/screenshots (independent of CWD).
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const defaultOut = resolve(scriptDir, '..', 'screenshots');
 
-// --- minimalny parser: --flag=value / --flag value / --bool (S2) ---
+// Argument parser: --flag=value, --flag value or --flag (boolean).
 const parseArgs = argv => {
 	const out = { bools: new Set() };
 
@@ -62,8 +51,7 @@ const parseArgs = argv => {
 
 const raw = parseArgs(process.argv);
 
-// S7: główna nazwa `--views` (npm ma własną flagę `--only=prod`, która pożera `--only`);
-// `--only` zostaje jako alias dla bezpośredniego uruchomienia `node scripts/screenshotTour.mjs`.
+// `--views` is the primary name; `--only` is an alias (npm has its own `--only` flag).
 const onlySpec = raw.views ?? raw.only;
 
 const args = {
@@ -74,8 +62,14 @@ const args = {
 	size: raw.size ?? '1920x1080',
 	scale: raw.scale ?? '1',
 	headless: raw.bools.has('headless'),
+	interactive: raw.bools.has('interactive'),
 	cdpViewport: raw.bools.has('cdp-viewport'),
-	only: onlySpec ? onlySpec.split(',').map(s => s.trim()).filter(Boolean) : null,
+	only: onlySpec
+		? onlySpec
+				.split(',')
+				.map(s => s.trim())
+				.filter(Boolean)
+		: null,
 	detailsSims: (raw['details-sims'] ?? '')
 		.split(',')
 		.map(s => s.trim())
@@ -84,8 +78,9 @@ const args = {
 	allowHost: (raw['allow-host'] ?? '').split(',').filter(Boolean)
 };
 
-// --- hardening argumentów (S-1, S-2, S-4, S-6 / V1-V4) ---
-const outDir = resolve(args.out);
+// Argument validation.
+// `let`, because `--interactive` mode redirects shots to `<out>/live`.
+let outDir = resolve(args.out);
 
 const sizeMatch = /^(\d+)x(\d+)$/.exec(args.size);
 const width = sizeMatch && Number(sizeMatch[1]);
@@ -112,13 +107,12 @@ if (!LOCAL.includes(url.hostname) && !args.allowHost.includes(url.hostname)) {
 	throw new Error(`host "${url.hostname}" not allowed (pass --allow-host=${url.hostname})`);
 }
 
-// S-6 / V1: aplikacja czyta `window.location.href.split('?')[1]` (LoaderService),
-// więc `#?<url>` omija samo `url.search` — odrzucamy też fragment.
+// The app reads the query string from the full href (LoaderService), so we reject the fragment too.
 if (url.search || url.hash) {
 	throw new Error('--url must not contain a query string or fragment');
 }
 
-// Walidacja specyfikacji przykładów (N7) — wykorzystywane w S4.
+// Example spec: `<sim>:<idx>`.
 const parseExample = spec => {
 	const m = /^(common|shieldhit|fluka|geant4):(\d+)$/.exec(spec.trim());
 
@@ -130,7 +124,7 @@ const parseExample = spec => {
 const exampleMatrix = args.examples.split(',').map(parseExample);
 const singleExample = parseExample(args.singleExample);
 
-// S7: filtr kroków (--only) — stały zbiór nazw; brak flagi = wszystkie kroki.
+// Allowed steps; no `--views` = all.
 const ALL_STEPS = [
 	'examples',
 	'editor',
@@ -153,7 +147,7 @@ if (args.only) {
 
 const want = step => !args.only || args.only.includes(step);
 
-// S9: walidacja trybów zrzutów komponentów.
+// Allowed `--details-settings` modes.
 const DETAILS_SETTINGS_MODES = ['all', 'shieldhit', 'none'];
 
 if (!DETAILS_SETTINGS_MODES.includes(args.detailsSettings)) {
@@ -162,14 +156,14 @@ if (!DETAILS_SETTINGS_MODES.includes(args.detailsSettings)) {
 	);
 }
 
-// Utwórz katalog wynikowy dopiero po walidacji argumentów (P-1).
+// Create the output directory after argument validation.
 mkdirSync(outDir, { recursive: true });
 
-// --- izolowany profil Chrome (S-3) ---
+// Isolated Chrome profile (fresh on every run).
 const profileDir = mkdtempSync(join(tmpdir(), 'yaptide-shots-'));
 const options = new chrome.Options().addArguments(
 	`--window-size=${width},${height}`,
-	// Z `--cdp-viewport` skalę ustawia CDP (deviceScaleFactor), więc nie dublujemy jej flagą.
+	// With `--cdp-viewport` the scale is set by CDP, so we don't duplicate it with a flag.
 	...(args.cdpViewport ? [] : [`--force-device-scale-factor=${args.scale}`]),
 	`--user-data-dir=${profileDir}`,
 	'--no-first-run',
@@ -177,7 +171,7 @@ const options = new chrome.Options().addArguments(
 	...(args.headless ? ['--headless=new', '--enable-unsafe-swiftshader'] : [])
 );
 
-// --- selektory i helpery (S3) ---
+// Selectors and helpers.
 const byTestId = id => By.css(`[data-testid="${id}"]`);
 const activeNav = id => By.css(`[data-testid="${id}"][aria-current="page"]`);
 const settle = ms => new Promise(r => setTimeout(r, ms ?? 1500));
@@ -187,8 +181,7 @@ const kebab = v =>
 		.replace(/[^a-zA-Z0-9]+/g, '-')
 		.toLowerCase();
 
-// Nav item jest wyłączony przez MUI przez `aria-disabled="true"` (Results przed danymi),
-// a Selenium `isEnabled()` sprawdza tylko atrybut HTML `disabled` — sam nie wystarcza.
+// MUI disables nav items via `aria-disabled`; `isEnabled()` alone doesn't detect it.
 const navDisabled = async el =>
 	(await el.getAttribute('aria-disabled')) === 'true' || !(await el.isEnabled());
 
@@ -197,8 +190,7 @@ let driver;
 try {
 	driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
 
-	// S7: dokładny CSS viewport przez CDP (niezależny od chromu okna i pasków przeglądarki).
-	// Bez tego --size jest rozmiarem okna, a realny viewport jest mniejszy.
+	// Exact CSS viewport via CDP (without it `--size` is the window size and the viewport is smaller).
 	if (args.cdpViewport) {
 		await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
 			width,
@@ -214,10 +206,8 @@ try {
 	);
 	console.log(`[tour] steps: ${args.only ? args.only.join(', ') : 'all'}`);
 
-	// CRA/webpack-dev-server pokazuje pełnoekranową nakładkę ostrzeżeń (nie błędów),
-	// która przechwytuje kliknięcia i zasłania zrzuty — usuwamy ją przed interakcją.
-	// P5: to samo dotyczy `react-error-overlay` (nieprzechwycony błąd runtime, np. sieciowy
-	// flake pyodide/micropip w demo) — dlatego wołamy to też tuż przed KAŻDYM zrzutem.
+	// Removes CRA overlays (dev-server, react-error-overlay) that cover the view; also called
+	// before every shot.
 	const dismissOverlay = () =>
 		driver.executeScript(`
 			document.getElementById('webpack-dev-server-client-overlay')?.remove();
@@ -227,12 +217,9 @@ try {
 			document.querySelector('react-error-overlay')?.remove();
 		`);
 
-	// S7/P4/P6: „szum" wizualny, który nie powinien trafiać na zrzuty dokumentacji — toasty
-	// notistack („Demo mode enabled.”) oraz czerwony komunikat detekcji konwertera
-	// („Couldn't check the input files…", pojawia się przy sieciowym flake'u pyodide/PyPI).
-	// Ukrywamy je WYŁĄCZNIE w tej sesji przeglądarki (wstrzyknięty <style>), nie ruszając
-	// węzłów Reacta (ręczne usuwanie węzłów Reacta crashuje aplikację — patrz P3). Styl żyje
-	// tylko w tourze, a przeładowanie strony go kasuje — dlatego wołane po KAŻDYM `driver.get`.
+	// Hides visual "noise" (toasts, detection-error message) with an injected <style>. Doesn't touch
+	// React nodes (removing them crashes the app), and a page reload clears the style —
+	// so it's called after every `driver.get`.
 	const hideNoise = () =>
 		driver.executeScript(`
 			if (!document.getElementById('tour-hide-noise')) {
@@ -245,10 +232,8 @@ try {
 			}
 		`);
 
-	// P3: nav itemy są w MUI Tooltip (placement='right'); po kliknięciu przycisk zostaje
-	// sfokusowany/zhoverowany i tooltip zasłania widok. Blur + odjazd kursora w neutralny
-	// narożnik zamykają tooltip „po dobroci" (NIE usuwamy węzłów [role="tooltip"] ręcznie —
-	// są zarządzane przez Reacta i ich ręczne usunięcie powoduje crash aplikacji).
+	// Closes MUI tooltips: blur the active element and move the cursor away (we don't remove
+	// tooltip nodes — they belong to React).
 	const parkPointer = async () => {
 		await driver.executeScript(
 			'if (document.activeElement && document.activeElement.blur) document.activeElement.blur();'
@@ -257,27 +242,22 @@ try {
 		await settle(250);
 	};
 
-	// OD-6: stałe nazwy plików (bez numeru kroku) — idempotencja między uruchomieniami.
+	// Shot of the whole window to `<out>/<name>.png`.
 	const shoot = async name => {
 		await parkPointer();
-		// P5: usuń ewentualną nakładkę błędu CRA tuż przed zrzutem (pojawia się asynchronicznie,
-		// np. przy sieciowym flake'u pyodide) — zrzut ma pokazywać aplikację, nie overlay.
 		await dismissOverlay();
 		const b64 = await driver.takeScreenshot();
 
 		writeFileSync(join(outDir, `${name}.png`), Buffer.from(b64, 'base64'));
 	};
 
-	// S9: „bleed" wokół kadru komponentu — 5px wyżej u góry, 5px dalej w prawo, 5px niżej
-	// u dołu, żeby komponent nie wyglądał na ucięty.
+	// Component frame margin (top/right/bottom) so it doesn't look cut off.
 	const BLEED = 5;
 
-	// Lewy margines jest większy niż pozostały „bleed" — odpowiada wewnętrznemu paddingowi
-	// sidebara w aplikacji (theme.spacing(1) = 8px), dzięki czemu kadr nie jest przyklejony
-	// do lewej krawędzi (tak było widać wcześniej).
+	// Larger left margin (matches the sidebar padding: theme.spacing(1) = 8px).
 	const LEFT_BLEED = 8;
 
-	// Przywraca viewport po chwilowym podniesieniu jego wysokości na czas zrzutu.
+	// Restores the viewport after the temporary change in `captureElementBox`.
 	const restoreViewport = async () => {
 		if (args.cdpViewport) {
 			await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
@@ -293,15 +273,13 @@ try {
 		await settle(150);
 	};
 
-	// Zrzut pojedynczego komponentu w takiej postaci, w jakiej jest wyrenderowany.
-	// UWAGA: `Page.captureScreenshot` z `clip` w tej wersji Chromium przelicza layout do
-	// rozmiaru kadru — responsywna aplikacja „rozciąga” wtedy sidebar/akordeony. Dlatego
-	// zamiast tego chwilowo powiększamy box elementu o `BLEED` (padding góra/prawo/dół,
-	// `content-box`, stała szerokość — treść bez zmian) i używamy wbudowanego
-	// `element.takeScreenshot()`. Dla elementów wyższych niż viewport podnosimy WYSOKOŚĆ
-	// viewportu (szerokość bez zmian — brak poziomego reflow) i przywracamy po zrzucie.
+	// Shot of the rendered component. `Page.captureScreenshot` with `clip` reflows the layout to the
+	// frame size (stretches the sidebar/accordions), so instead we grow the element box by
+	// `BLEED` and use `element.takeScreenshot()`. For elements taller than the viewport we raise
+	// only the viewport HEIGHT (no horizontal reflow) and restore it after the shot.
 	const captureElementBox = async (name, el) => {
-		await driver.executeScript(`
+		await driver.executeScript(
+			`
 			const el = arguments[0];
 			window.__tourPad = [el, el.getAttribute('style')];
 			const cs = getComputedStyle(el);
@@ -313,14 +291,15 @@ try {
 			const contentW = el.clientWidth - pl - pr;
 			el.style.setProperty('box-sizing', 'content-box', 'important');
 			el.style.setProperty('width', contentW + 'px', 'important');
-			// Lewy margines: rozszerzamy box w lewo (ujemny margin) i zwracamy treść na
-			// miejsce (padding), żeby zawartość nie przesunęła się w prawo.
+			// Extend the box to the left (negative margin) and push the content back with padding.
 			el.style.setProperty('margin-left', (ml - ${LEFT_BLEED}) + 'px', 'important');
 			el.style.setProperty('padding-left', (pl + ${LEFT_BLEED}) + 'px', 'important');
 			el.style.setProperty('padding-right', (pr + ${BLEED}) + 'px', 'important');
 			el.style.setProperty('padding-top', (pt + ${BLEED}) + 'px', 'important');
 			el.style.setProperty('padding-bottom', (pb + ${BLEED}) + 'px', 'important');
-		`, el);
+		`,
+			el
+		);
 		await settle(150);
 
 		const measure = () =>
@@ -338,7 +317,7 @@ try {
 
 				if (m.right <= m.iw - 1 && m.bottom <= m.ih - 1) break;
 
-				// Szerokość bez zmian (brak poziomego reflow) — zwiększamy tylko wysokość.
+				// Raise only the height (changing the width causes reflow).
 				await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
 					width: Math.ceil(m.iw),
 					height: Math.ceil(Math.max(m.ih, m.bottom + 8)),
@@ -366,8 +345,7 @@ try {
 		}
 	};
 
-	// S9: zrzut POJEDYNCZEGO komponentu w takiej postaci, w jakiej jest wyrenderowany (bez
-	// rozszerzania kontenerów) — box elementu z „bleedem”.
+	// Shot of the component as rendered (box with "bleed", without expanding).
 	const shootElement = async (name, locator) => {
 		await parkPointer();
 		await dismissOverlay();
@@ -382,12 +360,11 @@ try {
 		await captureElementBox(name, el);
 	};
 
-	// S9: chwilowe rozszerzenie targetu na czas zrzutu — przodkowie (zdejmujemy
-	// height/overflow/max-height, żeby ujawnić uciętą treść) oraz potomkowie (ujawniamy
-	// wewnętrzne scrollery, np. PropertiesPanel `overflowY:auto`). Zmieniamy wyłącznie
-	// inline style i przywracamy w `finally` — nie ruszamy węzłów Reacta (P3).
+	// Temporarily expands ancestors (reveals clipped content) and descendants (inner scrollbars)
+	// via inline styles; restored in `finally`, without touching React nodes.
 	const expandForCapture = async el => {
-		await driver.executeScript(`
+		await driver.executeScript(
+			`
 			const el = arguments[0];
 			const touched = [];
 			const remember = n => touched.push([n, n.getAttribute('style')]);
@@ -410,7 +387,9 @@ try {
 				}
 			});
 			window.__tourExpand = touched;
-		`, el);
+		`,
+			el
+		);
 		await settle(150);
 	};
 
@@ -423,7 +402,7 @@ try {
 			window.__tourExpand = null;
 		`);
 
-	// S9: „długi" zrzut scrollowanego komponentu — rozszerzamy kontenery, potem zrzut boxu.
+	// "Long" shot: expands containers, then shoots the box.
 	const shootElementExpanded = async (name, locator) => {
 		await parkPointer();
 		await dismissOverlay();
@@ -439,13 +418,11 @@ try {
 		}
 	};
 
-	// Klik nawigacji: czeka na enabled (Results dopiero po danych, P-2), klika,
-	// czeka na aktywny nav item i dodatkowy settle (P-4).
+	// Nav item click: waits for it to become enabled, clicks, then waits for the active state.
 	const clickNav = async value => {
 		const id = `nav-item-${kebab(value)}`;
 
 		await dismissOverlay();
-		// P-2: czekaj, aż item przestanie być wyłączony (Results dopiero po danych / S4).
 		await driver.wait(
 			async () => !(await navDisabled(await driver.findElement(byTestId(id)))),
 			10_000
@@ -455,9 +432,8 @@ try {
 		await settle();
 	};
 
-	// Pierwszy WIDOCZNY element pasujący do selektora (N1/N2) — ukryte panele
-	// TabPanel zostają w DOM (`display:none`), więc `elementLocated` nie wystarcza.
-	// `findElements` wymaga lokalizatora (By), nie gołego stringa CSS.
+	// First visible element for a selector (hidden TabPanels stay in the DOM, so
+	// `elementLocated` alone isn't enough).
 	const waitAnyVisible = (selector, timeout = 15_000) => {
 		const locator = typeof selector === 'string' ? By.css(selector) : selector;
 
@@ -470,9 +446,7 @@ try {
 		}, timeout);
 	};
 
-	// P1: w zakładkach Geometry/Scoring akordeony startują zwinięte, gdy nic nie jest
-	// zaznaczone. Rozwijamy wszystkie, klikając podsumowania z `aria-expanded="false"`
-	// (testid `editor-sidebar-accordion-*`), aż nie zostanie żadne zwinięte.
+	// Expands all accordions (`aria-expanded="false"`), since they start collapsed.
 	const expandAllAccordions = async () => {
 		for (let guard = 0; guard < 20; guard++) {
 			const candidates = await driver.findElements(
@@ -498,8 +472,8 @@ try {
 		console.warn('[tour] expandAllAccordions: guard hit — some sections may stay collapsed');
 	};
 
-	// Dialog jest warunkowy (metadata.type === 'Editor'). Czekamy na jego zamontowanie;
-	// zawężona obsługa błędów: ignorujemy wyłącznie brak dialogu (TimeoutError), resztę propagujemy.
+	// The load dialog is conditional; a missing dialog (TimeoutError) is ignored, other errors
+	// propagate.
 	const confirmLoadFileDialog = async () => {
 		let dialog;
 
@@ -508,14 +482,15 @@ try {
 		} catch (e) {
 			if (e.name !== 'TimeoutError') throw e;
 
-			console.warn('[tour] no load-file dialog for this example (no editor JSON?) — continuing');
+			console.warn(
+				'[tour] no load-file dialog for this example (no editor JSON?) — continuing'
+			);
 
 			return;
 		}
 
 		await driver.wait(until.elementIsVisible(dialog), 5_000);
-		// P2: `elementIsVisible` zwraca true już w trakcie animacji Fade (opacity < 1),
-		// więc dajemy czas na pełne, nieprzezroczyste otwarcie modala przed zrzutem.
+		// Time for the Fade animation to finish before the shot.
 		await settle(1_500);
 		await dismissOverlay();
 		await shoot('load-dialog');
@@ -528,7 +503,7 @@ try {
 		}
 	};
 
-	// Wczytanie jednego przykładu z zakładki Examples (wspólne dla faz A i B).
+	// Load an example from the Examples tab.
 	const loadExample = async (sim, idx) => {
 		await clickNav('examples');
 		await dismissOverlay();
@@ -537,13 +512,15 @@ try {
 		await settle();
 	};
 
-	// S5 (opcja): dialog eksportu PNG z widoku edytora — sam zrzut UI, bez pobierania pliku.
-	// Powrót do stanu wyjściowego klawiszem Escape (MUI Dialog zamyka się na Escape).
+	// Shot of the PNG export dialog (without downloading the file); closed with Escape.
 	const captureExportDialog = async () => {
 		try {
 			await dismissOverlay();
 			await driver.findElement(byTestId('menu-view')).click();
-			const option = await driver.wait(until.elementLocated(byTestId('export-image')), 10_000);
+			const option = await driver.wait(
+				until.elementLocated(byTestId('export-image')),
+				10_000
+			);
 			await driver.wait(until.elementIsVisible(option), 10_000);
 			await option.click();
 			const dialog = await driver.wait(
@@ -561,26 +538,38 @@ try {
 		}
 	};
 
-	// S9: sekcje (scope), dla których robimy zrzut Details — pierwszy element sekcji.
-	// Świadomie pomijamy `world-zone` (świat ma inne Details niż zone'y) i `special-components`
-	// (w przykładach domyślnie puste). `hierarchy` występuje tylko u Geant4, reszta per symulator
-	// — brak sekcji jest tolerowany (owszem, tylko warn).
+	// Sections (scopes) to shoot in Details — the first element of each. We skip `world-zone`
+	// and `special-components`; a missing section is tolerated (warn only).
 	const DETAILS_SCOPES = {
 		geometry: ['figures', 'zones', 'detectors', 'hierarchy'],
 		scoring: ['filters', 'outputs']
 	};
 
-	// Pierwszy WIDOCZNY wiersz drzewa o danym prefiksie testid. Drzewo re-renderuje po
-	// selekcji (unieważnia uchwyty), dlatego szukamy od nowa po stringu, nie po elemencie.
-	const firstVisibleByPrefix = async prefix => {
+	// Visible tree rows for a testid prefix, with the element name read from the row (falling back
+	// to the testid slug). The tree re-renders, so we re-find by testid before each click.
+	const treeItems = async prefix => {
+		const items = [];
+
 		for (const el of await driver.findElements(By.css(`[data-testid^="${prefix}"]`))) {
-			if (await el.isDisplayed()) return el;
+			if (!(await el.isDisplayed())) continue;
+
+			const testid = await el.getAttribute('data-testid');
+			const label = await driver.executeScript(
+				'return arguments[0].querySelector("span")?.textContent?.trim() ?? "";',
+				el
+			);
+			const rest = testid.slice(prefix.length);
+			const m = /^(.*)-\d+$/.exec(rest);
+
+			items.push({ testid, name: label || (m ? m[1] : rest) });
 		}
 
-		return null;
+		return items;
 	};
 
-	const captureDetails = async sim => {
+	// Details shots. Baseline: one shot per section (first element). With `all` (interactive):
+	// one shot per element, named `...-details-<element>` (element name used as-is).
+	const captureDetails = async (sim, { all = false } = {}) => {
 		for (const tab of ['geometry', 'scoring']) {
 			await dismissOverlay();
 			await driver.findElement(byTestId(`editor-sidebar-tab-${tab}`)).click();
@@ -588,36 +577,50 @@ try {
 			await expandAllAccordions();
 
 			for (const scope of DETAILS_SCOPES[tab]) {
-				const name = `editor-${sim}-${tab}-${scope}-details`;
-				const item = await firstVisibleByPrefix(`editor-sidebar-tree-item-${kebab(scope)}-`);
+				const prefix = `editor-sidebar-tree-item-${kebab(scope)}-`;
+				const items = await treeItems(prefix);
 
-				if (!item) {
+				if (!items.length) {
 					console.warn(`[tour] details: no items for ${sim}/${tab}/${scope} — skipping`);
 
 					continue;
 				}
 
-				await item.click();
-				await waitAnyVisible(byTestId('editor-sidebar-details'));
-				await driver.executeScript(
-					`const d = document.querySelector('[data-testid="editor-sidebar-details"]');
+				const seen = new Set();
+
+				for (const { testid, name: label } of all ? items : items.slice(0, 1)) {
+					const base = `editor-${sim}-${tab}-${scope}-details`;
+					let name = base;
+
+					if (all) {
+						const safe = label.replace(/[/\\:*?"<>|]/g, '-');
+						let unique = safe;
+
+						for (let n = 2; seen.has(unique); n++) unique = `${safe}-${n}`;
+
+						seen.add(unique);
+						name = `${base}-${unique}`;
+					}
+
+					await driver.findElement(byTestId(testid)).click();
+					await waitAnyVisible(byTestId('editor-sidebar-details'));
+					await driver.executeScript(
+						`const d = document.querySelector('[data-testid="editor-sidebar-details"]');
 					 if (d) {
 					 	d.scrollTop = 0;
 					 	d.querySelectorAll('*').forEach(e => { e.scrollTop = 0; });
 					 }`
-				);
-				await settle(300);
+					);
+					await settle(300);
 
-				// S9: pojedynczy zrzut „widoczny”. Wariant `-full` generujemy wyłącznie dla
-				// zakładki Settings (`captureSettingsFull`) — dla Details był w większości
-				// przypadków duplikatem, więc go nie tworzymy.
-				await shootElement(name, byTestId('editor-sidebar-details'));
+					// Only the "visible" shot — we make `-full` only for Settings.
+					await shootElement(name, byTestId('editor-sidebar-details'));
+				}
 			}
 		}
 	};
 
-	// S9: długi zrzut CAŁEJ zakładki Settings (w shield-hit12a jest ucinana ze względu na
-	// długość — Beam + Physics). `editor-<sim>-settings-full`.
+	// Long shot of the whole Settings tab (`editor-<sim>-settings-full`).
 	const captureSettingsFull = async sim => {
 		await dismissOverlay();
 		await driver.findElement(byTestId('editor-sidebar-tab-settings')).click();
@@ -630,133 +633,397 @@ try {
 		);
 	};
 
-	// --- start ---
-	await driver.get(args.url);
-	await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
-	await settle(2_000);
-	await dismissOverlay();
-	await hideNoise();
+	// Interactive mode (--interactive): a separate path that doesn't run the baseline. The user
+	// sets the state manually and types `start`; after the shots we return to the prompt (loop).
+	const MAIN_VIEWS = [
+		{ value: 'examples', label: 'examples' },
+		{ value: 'editor', label: 'editor' },
+		{ value: 'simulations', label: 'simulations' },
+		{ value: 'inputFiles', label: 'input-files' },
+		{ value: 'results', label: 'results' },
+		{ value: 'about', label: 'about' }
+	];
 
-	if (want('examples')) {
-		await clickNav('examples');
-		await shoot('examples');
-	}
+	// Nav item status: 'available' | 'disabled' | 'missing'.
+	const viewStatus = async value => {
+		for (const el of await driver.findElements(byTestId(`nav-item-${kebab(value)}`))) {
+			if (!(await el.isDisplayed())) continue;
 
-	// Faza A — macierz: każdy przykład odświeża Edytor innym panelem właściwości.
-	if (want('editor')) {
-		for (const { sim, idx } of exampleMatrix) {
-			await loadExample(sim, idx);
+			return (await navDisabled(el)) ? 'disabled' : 'available';
+		}
+
+		return 'missing';
+	};
+
+	// Active simulator from the `simulator-controls-select` button (name: Common / SHIELD-HIT12A /
+	// FLUKA / Geant4). The header is in the Editor tab.
+	const detectSimulator = async () => {
+		try {
+			const el = await waitAnyVisible(byTestId('simulator-controls-select'), 5_000);
+			const text = (await el.getText()).replace(/\s+/g, ' ').trim().toLowerCase();
+
+			if (text.includes('shield')) return 'shieldhit';
+			if (text.includes('fluka')) return 'fluka';
+			if (text.includes('geant')) return 'geant4';
+			if (text.includes('common')) return 'common';
+		} catch (e) {
+			console.warn(`[interactive] simulator detection failed: ${e.message}`);
+		}
+
+		return 'unknown';
+	};
+
+	// Detected state: available views + active simulator.
+	const detectState = async () => {
+		const available = [];
+		const skipped = [];
+
+		for (const view of MAIN_VIEWS) {
+			const status = await viewStatus(view.value);
+
+			if (status === 'available') available.push(view);
+			else skipped.push({ ...view, status });
+		}
+
+		let sim = 'unknown';
+
+		if (available.some(v => v.value === 'editor')) {
 			await clickNav('editor');
-			await waitAnyVisible('[role="tabpanel"] canvas'); // widoczna kanwa edytora
-			await settle();
+			sim = await detectSimulator();
+		}
+
+		return { sim, available, skipped };
+	};
+
+	// Editor shots for the current state (without loading an example).
+	const captureEditor = async sim => {
+		await clickNav('editor');
+		await waitAnyVisible('[role="tabpanel"] canvas');
+		await settle();
+		await dismissOverlay();
+		await shoot(`editor-${sim}`);
+
+		for (const tab of ['geometry', 'scoring', 'settings']) {
 			await dismissOverlay();
-			await shoot(`editor-${sim}`);
+			await driver.findElement(byTestId(`editor-sidebar-tab-${tab}`)).click();
+			await settle(400);
 
-			// S5: pod-zakładki panelu właściwości edytora (Z3: editor-sidebar-tab-*).
-			for (const tab of ['geometry', 'scoring', 'settings']) {
+			if (tab !== 'settings') await expandAllAccordions();
+			await shoot(`editor-${sim}-${tab}`);
+		}
+	};
+
+	// Isolates a step: a failure in one view doesn't stop the rest.
+	const attempt = async (label, fn) => {
+		try {
+			await fn();
+		} catch (e) {
+			console.warn(`[interactive] ${label} failed: ${e.message}`);
+		}
+	};
+
+	// Shots of all available views for the current state (missing sections are skipped by
+	// `captureDetails`).
+	const captureLive = async state => {
+		for (const view of state.available) {
+			if (view.value === 'editor') continue;
+
+			await attempt(`view "${view.label}"`, async () => {
+				await clickNav(view.value);
+
+				if (view.value === 'inputFiles')
+					await waitAnyVisible(byTestId('input-editor-generate'));
+
+				if (view.value === 'results') {
+					await waitAnyVisible('svg.jsroot');
+					await settle(1_500);
+				}
+
 				await dismissOverlay();
-				await driver.findElement(byTestId(`editor-sidebar-tab-${tab}`)).click();
-				await settle(400);
+				await shoot(view.label);
 
-				// P1: Settings to formularze (nie akordeony drzewa) — rozwijamy tylko geometry/scoring.
-				if (tab !== 'settings') await expandAllAccordions();
-				await shoot(`editor-${sim}-${tab}`);
+				if (view.value === 'results') {
+					const tabs = await driver.findElements(
+						By.css('[data-testid^="results-estimator-tab-"]')
+					);
+
+					for (let i = 0; i < tabs.length; i++) {
+						await dismissOverlay();
+						await (
+							await driver.findElement(byTestId(`results-estimator-tab-${i}`))
+						).click();
+						await settle(800);
+						await dismissOverlay();
+						await shoot(`results-${i}`);
+					}
+				}
+			});
+		}
+
+		if (state.available.some(v => v.value === 'editor')) {
+			await attempt('editor screen', () => captureEditor(state.sim));
+			await attempt('editor details', () => captureDetails(state.sim, { all: true }));
+			await attempt('editor settings', () => captureSettingsFull(state.sim));
+		}
+	};
+
+	const countPngs = () => readdirSync(outDir).filter(f => f.endsWith('.png')).length;
+
+	// Restores the target window size before the shots (the user may have changed it) so the
+	// resolution matches the baseline.
+	const resetWindowSize = async () => {
+		try {
+			await driver.manage().window().setRect({ width, height });
+			await settle(300);
+		} catch (e) {
+			console.warn(`[interactive] could not set window size: ${e.message}`);
+		}
+	};
+
+	// App ready for interaction: window size, nav drawer, overlays and noise. Called after
+	// `driver.get` and after returning from the prompt (login reloads the page and clears the style).
+	const ensureAppReady = async () => {
+		await resetWindowSize();
+
+		try {
+			await driver.wait(until.elementLocated(byTestId('nav-drawer')), 20_000);
+		} catch (e) {
+			console.warn(
+				'[interactive] nav drawer not found (still loading, or not logged in?) — continuing'
+			);
+		}
+
+		await settle(1_000);
+		await dismissOverlay();
+		await hideNoise();
+	};
+
+	const runInteractive = async () => {
+		outDir = join(outDir, 'live');
+		mkdirSync(outDir, { recursive: true });
+
+		if (args.headless)
+			console.warn(
+				'[interactive] --headless is not usable here (you must see/click the window)'
+			);
+
+		await driver.get(args.url);
+		await ensureAppReady();
+
+		console.log(`[interactive] Controlled browser opened at ${args.url}`);
+		console.log(
+			'[interactive] Set the app up in that window (log in, load a project, pick the simulator, load results if needed).'
+		);
+		console.log(`[interactive] Screenshots will be saved to ${outDir}`);
+
+		const rl = createInterface({ input: process.stdin, output: process.stdout });
+
+		let pending = null;
+		let closed = false;
+
+		rl.on('close', () => {
+			closed = true;
+
+			if (pending) {
+				const resolve = pending;
+
+				pending = null;
+				resolve('done');
 			}
-		}
-	}
+		});
 
-	// S5 (opcja): dialog eksportu PNG wymaga otwartego edytora.
-	if (want('editor-export')) {
-		if (!want('editor')) {
-			await loadExample(singleExample.sim, singleExample.idx);
-			await clickNav('editor');
-			await waitAnyVisible('[role="tabpanel"] canvas');
-			await settle();
-		}
+		const ask = question =>
+			new Promise(resolve => {
+				if (closed) return resolve('done');
 
-		await captureExportDialog();
-	}
+				pending = resolve;
+				rl.question(question, answer => {
+					pending = null;
+					resolve(answer.trim().toLowerCase());
+				});
+			});
 
-	// S9: zrzuty panelu „Details" (pierwszy element każdej sekcji) oraz długi zrzut Settings.
-	// Niezależne od kroku `editor` — same wczytują przykład, więc działają też solo
-	// (`--views=editor-details`). Macierz można zawęzić przez `--details-sims`.
-	const wantEditorDetails = want('editor-details');
-	const wantEditorSettingsFull = want('editor-settings-full');
+		for (;;) {
+			const cmd = await ask(
+				'[interactive] Type "start" to capture the current state, or "done" to finish: '
+			);
 
-	if (wantEditorDetails || wantEditorSettingsFull) {
-		const detailsMatrix = args.detailsSims.length
-			? exampleMatrix.filter(e => args.detailsSims.includes(e.sim))
-			: exampleMatrix;
+			if (['done', 'cancel', 'quit', 'exit', 'q'].includes(cmd)) break;
 
-		for (const { sim, idx } of detailsMatrix) {
-			await loadExample(sim, idx);
-			await clickNav('editor');
-			await waitAnyVisible('[role="tabpanel"] canvas');
-			await settle();
+			if (cmd !== 'start') {
+				console.log(`[interactive] Unknown command "${cmd}". Use "start" or "done".`);
 
-			const settingsWantedForSim =
-				args.detailsSettings === 'all' ||
-				(args.detailsSettings === 'shieldhit' && sim === 'shieldhit');
-
-			if (wantEditorSettingsFull && settingsWantedForSim) {
-				await captureSettingsFull(sim);
+				continue;
 			}
 
-			if (wantEditorDetails) await captureDetails(sim);
+			try {
+				await ensureAppReady();
+
+				const state = await detectState();
+
+				console.log(`[interactive] Detected simulator: ${state.sim}`);
+				console.log(
+					`[interactive] Available views: ${state.available.map(v => v.label).join(', ') || '(none)'}`
+				);
+
+				if (state.skipped.length)
+					console.log(
+						`[interactive] Skipped views: ${state.skipped
+							.map(v => `${v.label} (${v.status})`)
+							.join(', ')}`
+					);
+
+				const before = countPngs();
+
+				console.log('[interactive] Capturing...');
+				await captureLive(state);
+				console.log(`[interactive] Saved ${countPngs() - before} screenshot(s).`);
+			} catch (e) {
+				console.error(`[interactive] Capture failed: ${e.message}`);
+			}
+
+			console.log(
+				'[interactive] Change the app state if you want, then type "start" again, or "done" to finish.'
+			);
 		}
-	}
 
-	// Faza B — świeży stan z jednym konkretnym przykładem (reset narosłych wpisów symulacji).
-	const needsData = want('simulations') || want('input-files') || want('results');
+		if (!closed) rl.close();
 
-	if (needsData || want('about')) {
+		console.log('[interactive] Done.');
+	};
+
+	// Baseline (default mode). `--interactive` has a separate path (above) and doesn't run
+	// the steps below.
+	if (args.interactive) {
+		await runInteractive();
+	} else {
 		await driver.get(args.url);
 		await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
 		await settle(2_000);
 		await dismissOverlay();
 		await hideNoise();
 
-		if (needsData) await loadExample(singleExample.sim, singleExample.idx);
-
-		if (want('simulations')) {
-			await clickNav('simulations');
-			await shoot('simulations');
+		if (want('examples')) {
+			await clickNav('examples');
+			await shoot('examples');
 		}
 
-		if (want('input-files')) {
-			await clickNav('inputFiles');
-			await waitAnyVisible(byTestId('input-editor-generate')); // panel dojrzał
-			await dismissOverlay();
-			await shoot('input-files');
-		}
-
-		if (want('results')) {
-			await clickNav('results');
-			await waitAnyVisible('svg.jsroot'); // jsroot renderuje SVG (nie canvas): <svg class="jsroot ...">
-			await settle(1_500); // jsroot rysuje leniwie
-			await dismissOverlay();
-			await shoot('results');
-
-			// S6: pętla estymatorów (Z3: results-estimator-tab-*). Re-find po indeksie — klik
-			// przełącza zakładkę, a re-render unieważnia wcześniej pobrane referencje.
-			const estimatorTabs = await driver.findElements(
-				By.css('[data-testid^="results-estimator-tab-"]')
-			);
-
-			console.log(`[tour] estimator tabs: ${estimatorTabs.length}`);
-
-			for (let i = 0; i < estimatorTabs.length; i++) {
+		// Phase A: editor shots for each example.
+		if (want('editor')) {
+			for (const { sim, idx } of exampleMatrix) {
+				await loadExample(sim, idx);
+				await clickNav('editor');
+				await waitAnyVisible('[role="tabpanel"] canvas'); // visible editor canvas
+				await settle();
 				await dismissOverlay();
-				await (await driver.findElement(byTestId(`results-estimator-tab-${i}`))).click();
-				await settle(800); // jsroot przerysowuje wybraną wielkość
-				await dismissOverlay();
-				await shoot(`results-${i}`);
+				await shoot(`editor-${sim}`);
+
+				// Sub-tabs of the editor properties panel.
+				for (const tab of ['geometry', 'scoring', 'settings']) {
+					await dismissOverlay();
+					await driver.findElement(byTestId(`editor-sidebar-tab-${tab}`)).click();
+					await settle(400);
+
+					// Settings are forms — we only expand geometry/scoring.
+					if (tab !== 'settings') await expandAllAccordions();
+					await shoot(`editor-${sim}-${tab}`);
+				}
 			}
 		}
 
-		if (want('about')) {
-			await clickNav('about');
-			await shoot('about');
+		// The PNG export dialog needs the editor open.
+		if (want('editor-export')) {
+			if (!want('editor')) {
+				await loadExample(singleExample.sim, singleExample.idx);
+				await clickNav('editor');
+				await waitAnyVisible('[role="tabpanel"] canvas');
+				await settle();
+			}
+
+			await captureExportDialog();
+		}
+
+		// "Details" panel shots and the long Settings shot. Independent of the `editor` step (they
+		// load the example themselves). The matrix is narrowed by `--details-sims`.
+		const wantEditorDetails = want('editor-details');
+		const wantEditorSettingsFull = want('editor-settings-full');
+
+		if (wantEditorDetails || wantEditorSettingsFull) {
+			const detailsMatrix = args.detailsSims.length
+				? exampleMatrix.filter(e => args.detailsSims.includes(e.sim))
+				: exampleMatrix;
+
+			for (const { sim, idx } of detailsMatrix) {
+				await loadExample(sim, idx);
+				await clickNav('editor');
+				await waitAnyVisible('[role="tabpanel"] canvas');
+				await settle();
+
+				const settingsWantedForSim =
+					args.detailsSettings === 'all' ||
+					(args.detailsSettings === 'shieldhit' && sim === 'shieldhit');
+
+				if (wantEditorSettingsFull && settingsWantedForSim) {
+					await captureSettingsFull(sim);
+				}
+
+				if (wantEditorDetails) await captureDetails(sim);
+			}
+		}
+
+		// Phase B: fresh state with a single example (resets accumulated simulation entries).
+		const needsData = want('simulations') || want('input-files') || want('results');
+
+		if (needsData || want('about')) {
+			await driver.get(args.url);
+			await driver.wait(until.elementLocated(byTestId('nav-drawer')), 15_000);
+			await settle(2_000);
+			await dismissOverlay();
+			await hideNoise();
+
+			if (needsData) await loadExample(singleExample.sim, singleExample.idx);
+
+			if (want('simulations')) {
+				await clickNav('simulations');
+				await shoot('simulations');
+			}
+
+			if (want('input-files')) {
+				await clickNav('inputFiles');
+				await waitAnyVisible(byTestId('input-editor-generate'));
+				await dismissOverlay();
+				await shoot('input-files');
+			}
+
+			if (want('results')) {
+				await clickNav('results');
+				await waitAnyVisible('svg.jsroot'); // jsroot renders SVG, not canvas
+				await settle(1_500); // jsroot draws lazily
+				await dismissOverlay();
+				await shoot('results');
+
+				// Estimator loop; re-find by index, because a re-render invalidates references.
+				const estimatorTabs = await driver.findElements(
+					By.css('[data-testid^="results-estimator-tab-"]')
+				);
+
+				console.log(`[tour] estimator tabs: ${estimatorTabs.length}`);
+
+				for (let i = 0; i < estimatorTabs.length; i++) {
+					await dismissOverlay();
+					await (
+						await driver.findElement(byTestId(`results-estimator-tab-${i}`))
+					).click();
+					await settle(800); // jsroot redraws the selected quantity
+					await dismissOverlay();
+					await shoot(`results-${i}`);
+				}
+			}
+
+			if (want('about')) {
+				await clickNav('about');
+				await shoot('about');
+			}
 		}
 	}
 } finally {
@@ -765,6 +1032,6 @@ try {
 	try {
 		rmSync(profileDir, { recursive: true, force: true });
 	} catch (e) {
-		console.warn('[tour] profile cleanup skipped:', e.message); // N4: EBUSY na Windows
+		console.warn('[tour] profile cleanup skipped:', e.message); // EBUSY on Windows
 	}
 }

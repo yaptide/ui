@@ -59,6 +59,7 @@
 		"fix-web-dev": "node scripts/fixDeploy.mjs",
 		"screenshots": "node scripts/screenshotTour.mjs",
 		"screenshots:headless": "node scripts/screenshotTour.mjs --headless",
+		"screenshots:interactive": "node scripts/screenshotTour.mjs --interactive",
 		"prepare": "husky",
 		"setup": "npm run identify && npm run build-python skip",
 		"eject": "react-scripts eject",
