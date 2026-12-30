@@ -23,6 +23,20 @@ jest.mock('../../../../services/StoreService', () => ({
 
 jest.mock('../SimulationCard/SimulationCardHelpers', () => ({
 	__esModule: true,
+	// Mirrors the real helper: a pending job which is preparing datasets is shown as PREPARING.
+	getSimulationDisplayState: (simulationStatus: {
+		localData?: boolean;
+		jobState?: string;
+		datasetPreparation?: unknown;
+	}) => {
+		if (simulationStatus.localData) return 'LOCAL';
+
+		if (simulationStatus.jobState === 'PENDING' && simulationStatus.datasetPreparation) {
+			return 'PREPARING';
+		}
+
+		return simulationStatus.jobState;
+	},
 	default: () => ({
 		statusColor: () => 'success.main',
 		statusContrastColor: () => 'success.contrastText',
