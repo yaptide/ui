@@ -33,6 +33,7 @@ export default function RecentSimulations() {
 	const geant4LocalWorkerSimulationHandlers = useGeant4LocalWorkerSimulation();
 
 	const [isBackendAlive, setBackendAlive] = useState(false);
+	const [isLocalWorkerAlive, setLocalWorkerAlive] = useState(false);
 	const [remoteWorkerSimulationInfo, setRemoteWorkerSimulationInfo] = useState<SimulationInfo[]>(
 		[]
 	);
@@ -63,7 +64,14 @@ export default function RecentSimulations() {
 		]
 	};
 	const remoteWorkerSimulationConfig = { ...config, shouldConnect: !demoMode };
-	const geant4LocalWorkerSimulationConfig = { ...config, shouldConnect: true };
+	// the local worker has no backend of its own: it must not share `isBackendAlive` with the
+	// remote one, otherwise a down backend keeps switching off the local grid's polling
+	const geant4LocalWorkerSimulationConfig = {
+		...config,
+		isBackendAlive: isLocalWorkerAlive,
+		setBackendAlive: setLocalWorkerAlive,
+		shouldConnect: true
+	};
 
 	const remoteWorkerState: SimulationState = {
 		simulationInfo: remoteWorkerSimulationInfo,

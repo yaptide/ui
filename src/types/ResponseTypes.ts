@@ -13,11 +13,12 @@ export enum StatusState {
 	COMPLETED = 'COMPLETED',
 	LOCAL = 'LOCAL',
 	CANCELED = 'CANCELED',
+	PREPARING = 'PREPARING',
 	UNKNOWN = 'UNKNOWN'
 }
 
 export const ValidStatusStates = Object.values(StatusState).filter(
-	v => v !== StatusState.UNKNOWN && v !== StatusState.LOCAL
+	v => v !== StatusState.UNKNOWN && v !== StatusState.LOCAL && v !== StatusState.PREPARING
 );
 
 export type YaptideResponse = {
@@ -238,6 +239,17 @@ type JobAllStatuses =
 	| JobStatusFailed
 	| JobStatusCanceled;
 
+export type DatasetPreparationStage = 'initializing' | 'loading' | 'preparing';
+
+export type DatasetPreparationInfo = {
+	stage: DatasetPreparationStage;
+	fromCache: boolean;
+	completedCount: number;
+	totalCount: number;
+	activeDataset?: string;
+	overallProgress?: number;
+};
+
 /**
  * This type is used to represent the status of a job of unknown type.
  * To make it easier to read, it is a shorthand for `Partial<ObjUnionToKeyUnion<JobAllStatuses>>`
@@ -255,6 +267,7 @@ export type JobUnknownStatus = {
 	message?: string;
 	jobTasksStatus?: Array<TaskUnknownStatus>;
 	jobTasksSummary?: JobTasksSummary;
+	datasetPreparation?: DatasetPreparationInfo;
 };
 
 type ResponseJobRequestFailure = Omit<

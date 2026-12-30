@@ -1,3 +1,4 @@
+import { GEANT4_DATASETS, TOTAL_DATASET_SIZE_MB } from '../Geant4Worker/Geant4DatasetCacheService';
 import Geant4Worker from '../Geant4Worker/Geant4Worker';
 import { Estimator, Page1D, Page2D } from '../JsRoot/GraphData';
 import { PythonConverterContext } from '../PythonConverter/PythonConverterService';
@@ -19,6 +20,7 @@ import {
 	SimulatorType
 } from '../types/RequestTypes';
 import {
+	DatasetPreparationInfo,
 	EstimatorItem,
 	Geant4InputFilesNames,
 	InputFilesRecord,
@@ -39,6 +41,9 @@ type JobId = string;
 interface JobMetadata {
 	title: string;
 	inputType: SimulationSourceType;
+	phase: 'initializing' | 'loading' | 'preparing';
+	datasetType?: Geant4DatasetsType;
+	lastPreparation?: DatasetPreparationInfo;
 }
 
 export default class Geant4LocalWorkerSimulationService implements SimulationService {
@@ -106,7 +111,12 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 
 		const worker = new Geant4Worker();
 		this.workers[jobId] = worker;
-		this.jobsMetadata[jobId] = { title: title ?? '', inputType };
+		this.jobsMetadata[jobId] = {
+			title: title ?? '',
+			inputType,
+			phase: 'initializing',
+			datasetType: geant4DatasetType
+		};
 
 		this.inputFiles[jobId] = {
 			// @ts-ignore
@@ -127,11 +137,15 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		worker
 			.init()
 			.then(async () => {
+				this.jobsMetadata[jobId].phase = 'loading';
+
 				if (geant4DatasetType && geant4DatasetType === Geant4DatasetsType.FULL) {
 					await worker.loadDeps();
 				} else {
 					await worker.loadDepsLazy();
 				}
+
+				this.jobsMetadata[jobId].phase = 'preparing';
 
 				// @ts-ignore
 				await worker.includeFile('geometry.gdml', simData['geometry.gdml']);
@@ -203,6 +217,99 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		];
 	}
 
+	private async getDatasetPreparation(
+		jobId: string
+	): Promise<DatasetPreparationInfo | undefined> {
+		const worker = this.workers[jobId];
+		const metadata = this.jobsMetadata[jobId];
+
+		if (!worker || !metadata || worker.getState() !== StatusState.PENDING) {
+			return undefined;
+		}
+
+		const isFullDataset = metadata.datasetType === Geant4DatasetsType.FULL;
+		const totalCount = isFullDataset ? GEANT4_DATASETS.length : 0;
+
+		const remember = (preparation: DatasetPreparationInfo): DatasetPreparationInfo => {
+			metadata.lastPreparation = preparation;
+
+			return preparation;
+		};
+
+		if (metadata.phase === 'initializing') {
+			return {
+				stage: 'initializing',
+				fromCache: false,
+				completedCount: 0,
+				totalCount: 0
+			};
+		}
+
+		if (metadata.phase === 'preparing') {
+			return {
+				stage: 'preparing',
+				fromCache: false,
+				completedCount: 0,
+				totalCount
+			};
+		}
+
+		const base: DatasetPreparationInfo = {
+			stage: 'loading',
+			fromCache: false,
+			completedCount: 0,
+			totalCount
+		};
+
+		if (!isFullDataset || !worker.getIsInitialized()) {
+			return remember(base);
+		}
+
+		try {
+			const progress = await worker.pollDatasetProgress();
+
+			if (!progress) {
+				return remember(base);
+			}
+
+			let completedCount = 0;
+			let activeDataset: string | undefined;
+			let activeDatasetFromCache = false;
+			let weightedProgress = 0;
+
+			for (const dataset of GEANT4_DATASETS) {
+				const entry = progress[dataset.name];
+
+				if (!entry) {
+					continue;
+				}
+
+				if (entry.stage === 'done') {
+					completedCount += 1;
+				} else if (!activeDataset) {
+					activeDataset = dataset.name;
+					activeDatasetFromCache = entry.fromCache ?? false;
+				}
+
+				weightedProgress += entry.progress * dataset.approximateSizeMB;
+			}
+
+			return remember({
+				...base,
+				fromCache: activeDatasetFromCache,
+				completedCount,
+				activeDataset,
+				overallProgress:
+					TOTAL_DATASET_SIZE_MB > 0 ? weightedProgress / TOTAL_DATASET_SIZE_MB : undefined
+			});
+		} catch {
+			// Timeout or a terminated worker: show the last known progress so
+			// the bar does not fall back to zero and a single busy worker does
+			// not stall the refresh of all the other cards.
+			return metadata.lastPreparation ?? base;
+		}
+	}
+
 	async getJobStatus(...args: RequestGetJobStatus): Promise<JobStatusData | undefined> {
 		const [info, cache = true, beforeCacheWrite, signal] = args;
 		const { jobId } = info;
@@ -228,7 +335,8 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 				platform: 'DIRECT'
 			},
 			jobState: workerState,
-			jobTasksStatus: this.getJobTasksStatus(jobId)
+			jobTasksStatus: this.getJobTasksStatus(jobId),
+			datasetPreparation: await this.getDatasetPreparation(jobId)
 		} as JobStatusData;
 
 		if (
@@ -505,10 +613,8 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			pageSize * pageIdx
 		);
 
-		return {
-			pageCount: Math.ceil(filteredWorkersEntries.length / pageSize),
-			simulationsCount: filteredWorkersEntries.length,
-			simulations: paginatedWorkersEntries.map(([jobId, worker]) => ({
+		const simulations = await Promise.all(
+			paginatedWorkersEntries.map(async ([jobId, worker]): Promise<JobStatusData> => ({
 				jobId,
 				title: this.jobsMetadata[jobId]?.title,
 				startTime: worker.getStartTime().toString(),
@@ -520,8 +626,15 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 					platform: 'DIRECT'
 				},
 				jobState: worker.getState(),
-				jobTasksStatus: this.getJobTasksStatus(jobId)
-			})),
+				jobTasksStatus: this.getJobTasksStatus(jobId),
+				datasetPreparation: await this.getDatasetPreparation(jobId)
+			}))
+		);
+
+		return {
+			pageCount: Math.ceil(filteredWorkersEntries.length / pageSize),
+			simulationsCount: filteredWorkersEntries.length,
+			simulations,
 			message: ''
 		};
 	}
@@ -538,34 +651,37 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			)
 			.filter(Boolean);
 
-		return workersEntries.map(([jobId, worker]) => {
-			if (this.responseCache.pageStatus.hasOwnProperty(jobId)) {
-				return this.responseCache.pageStatus[jobId];
-			}
+		return Promise.all(
+			workersEntries.map(async ([jobId, worker]) => {
+				if (this.responseCache.pageStatus.hasOwnProperty(jobId)) {
+					return this.responseCache.pageStatus[jobId];
+				}
 
-			const response = {
-				jobId,
-				title: this.jobsMetadata[jobId]?.title,
-				startTime: worker.getStartTime().toString(),
-				endTime: worker.getEndTime()?.toString(),
-				metadata: {
-					inputType: this.jobsMetadata[jobId].inputType,
-					simType: 'Geant4',
-					server: '',
-					platform: 'DIRECT'
-				},
-				jobState: worker.getState(),
-				jobTasksStatus: this.getJobTasksStatus(jobId)
-			} as JobStatusData;
+				const response = {
+					jobId,
+					title: this.jobsMetadata[jobId]?.title,
+					startTime: worker.getStartTime().toString(),
+					endTime: worker.getEndTime()?.toString(),
+					metadata: {
+						inputType: this.jobsMetadata[jobId].inputType,
+						simType: 'Geant4',
+						server: '',
+						platform: 'DIRECT'
+					},
+					jobState: worker.getState(),
+					jobTasksStatus: this.getJobTasksStatus(jobId),
+					datasetPreparation: await this.getDatasetPreparation(jobId)
+				} as JobStatusData;
 
-			if (worker.getState() === StatusState.COMPLETED) {
-				this.responseCache.pageStatus[jobId] = response;
+				if (worker.getState() === StatusState.COMPLETED) {
+					this.responseCache.pageStatus[jobId] = response;
 
-				if (cache) beforeCacheWrite?.(jobId, response);
-			}
+					if (cache) beforeCacheWrite?.(jobId, response);
+				}
 
-			return response;
-		});
+				return response;
+			})
+		);
 	}
 
 	cancelJob(info: SimulationInfo, signal?: AbortSignal | undefined): Promise<void> {

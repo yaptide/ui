@@ -17,6 +17,8 @@ import {
 } from './Geant4WorkerTypes';
 
 export default class Geant4Worker {
+	private static readonly DATASET_PROGRESS_TIMEOUT_MS = 3000;
+
 	private worker: Worker | undefined;
 	private state: JobUnknownStatus['jobState'] = StatusState.PENDING;
 	private isInitialized = false;
@@ -35,7 +37,7 @@ export default class Geant4Worker {
 		[k: number]: { resolve: (value: any) => void; reject: (reason?: any) => void };
 	} = {};
 
-	private makePromise<T>(message: Geant4WorkerMessage) {
+	private makePromise<T>(message: Geant4WorkerMessage, timeoutMs?: number) {
 		const idx = this.idx++;
 
 		this.workerPostPromise({
@@ -44,7 +46,31 @@ export default class Geant4Worker {
 		});
 
 		return new Promise<T>((resolve, reject) => {
-			this.resolvers[idx] = { resolve, reject };
+			if (timeoutMs === undefined) {
+				this.resolvers[idx] = { resolve, reject };
+
+				return;
+			}
+
+			const timer = setTimeout(() => {
+				if (!this.resolvers.hasOwnProperty(idx)) {
+					return;
+				}
+
+				delete this.resolvers[idx];
+				reject(new Error(`Geant4 worker did not answer within ${timeoutMs}ms`));
+			}, timeoutMs);
+
+			this.resolvers[idx] = {
+				resolve: value => {
+					clearTimeout(timer);
+					resolve(value);
+				},
+				reject: reason => {
+					clearTimeout(timer);
+					reject(reason);
+				}
+			};
 		});
 	}
 
@@ -202,6 +228,15 @@ export default class Geant4Worker {
 		this.worker = undefined;
 		this.isInitialized = false;
 		this.depsLoaded = false;
+
+		// A terminated worker will never answer, so every outstanding request
+		// must be rejected. Otherwise a status refresh awaiting
+		// pollDatasetProgress() would hang forever and freeze all local
+		// simulation cards, since getPageStatus waits for all of them together.
+		const error = new Error('Geant4 worker was terminated before responding');
+
+		Object.values(this.resolvers).forEach(({ reject }) => reject(error));
+		this.resolvers = {};
 	}
 
 	async loadDeps() {
@@ -298,8 +333,9 @@ export default class Geant4Worker {
 			throw new Error('Worker is not initialized. Call init() first.');
 		}
 
-		return await this.makePromise<Geant4WorkerMessageDatasetProgress>({
-			type: Geant4WorkerMessageType.POLL_DATASET_PROGRESS
-		});
+		return await this.makePromise<Geant4WorkerMessageDatasetProgress>(
+			{ type: Geant4WorkerMessageType.POLL_DATASET_PROGRESS },
+			Geant4Worker.DATASET_PROGRESS_TIMEOUT_MS
+		);
 	}
 }

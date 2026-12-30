@@ -180,9 +180,22 @@ const runSimulation: Geant4WorkerCallbacksType = async args => {
 };
 
 const pollDatasetProgress: Geant4WorkerCallbacksType = async args => {
-	const { downloadTracker } = args;
+	const { wasmModule, downloadTracker } = args;
 
 	const progress = downloadTracker.getOverallProgress();
+	const preloadResults = (
+		wasmModule as { preloadResults?: Record<string, { fromCache?: boolean }> } | undefined
+	)?.preloadResults;
+
+	if (preloadResults) {
+		for (const [name, entry] of Object.entries(progress)) {
+			const cachedKey = Object.keys(preloadResults).find(key => key.endsWith(`${name}.data`));
+
+			if (cachedKey) {
+				entry.fromCache = preloadResults[cachedKey]?.fromCache;
+			}
+		}
+	}
 
 	return progress;
 };

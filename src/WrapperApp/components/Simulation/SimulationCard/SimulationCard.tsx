@@ -3,16 +3,11 @@ import { formatDate } from 'date-fns/format';
 import { useState } from 'react';
 
 import { useStore } from '../../../../services/StoreService';
-import {
-	currentJobStatusData,
-	JobStatusData,
-	SimulationInputFiles,
-	StatusState
-} from '../../../../types/ResponseTypes';
+import { JobStatusData, SimulationInputFiles } from '../../../../types/ResponseTypes';
 import { SimulationCardActions } from './SimulationCardActions';
 import { SimulationCardContent } from './SimulationCardContent';
 import { SimulationCardHeader } from './SimulationCardHeader';
-import SimulationCardHelpers from './SimulationCardHelpers';
+import SimulationCardHelpers, { getSimulationDisplayState } from './SimulationCardHelpers';
 
 export type SimulationCardProps = {
 	simulationStatus: JobStatusData;
@@ -72,13 +67,10 @@ export default function SimulationCard({
 
 	const formatDateTime = (date: Date) => formatDate(date, 'yyyy-MM-dd HH:mm:ss');
 
-	const highlightColor = statusColor(
-		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
-	);
+	const displayState = getSimulationDisplayState(simulationStatus);
+	const highlightColor = statusColor(displayState);
 
-	const highlightContrastColor = statusContrastColor(
-		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
-	);
+	const highlightContrastColor = statusContrastColor(displayState);
 
 	return (
 		<Card
