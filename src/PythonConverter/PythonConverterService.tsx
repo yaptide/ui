@@ -11,7 +11,7 @@ import {
 	RequiredInputFiles,
 	SimulatorDetection
 } from '../WrapperApp/components/InputEditor/simulatorDetection';
-import { PythonWorker } from './PythonWorker';
+import { HierarchyValidationResult, PythonWorker, ZoneValidationResult } from './PythonWorker';
 
 declare global {
 	interface Window {
@@ -32,6 +32,8 @@ export interface PythonConverterContext {
 	) => Promise<Map<keyof RemoveIndex<SimulationInputFiles>, string>>;
 	detectSimulators: (files: Record<string, string>) => Promise<SimulatorDetection>;
 	requiredInputFiles: () => Promise<RequiredInputFiles>;
+	validateZones: (editorJson: EditorJson) => Promise<ZoneValidationResult>;
+	validateHierarchy: (editorJson: EditorJson) => Promise<HierarchyValidationResult>;
 	isConverterReady: boolean;
 }
 
@@ -39,6 +41,21 @@ const [usePythonConverter, PythonConverterContextProvider] =
 	createGenericContext<PythonConverterContext>();
 
 const PYODIDE_LOADED = 'PYODIDE_LOADED';
+
+async function measureOverlapCheck<T>(check: () => Promise<T>) {
+	try {
+		return await measure('converter.check_overlaps', check);
+	} catch (error) {
+		captureError(error, {
+			area: 'converter',
+			level: 'warning',
+			attributes: { stage: 'check_overlaps' },
+			projectData: true
+		});
+
+		throw error;
+	}
+}
 
 /**
  *	PythonConverter  is react wrapper for pyodide.js and converter module.
@@ -135,10 +152,24 @@ const PythonConverter = (props: PythonConverterProps) => {
 		[]
 	);
 
+	const validateZones = useCallback(
+		(editorJson: EditorJson) =>
+			measureOverlapCheck(() => workerRef.current!.validateZones(editorJson)),
+		[]
+	);
+
+	const validateHierarchy = useCallback(
+		(editorJson: EditorJson) =>
+			measureOverlapCheck(() => workerRef.current!.validateHierarchy(editorJson)),
+		[]
+	);
+
 	const value: PythonConverterContext = {
 		convertJSON,
 		detectSimulators,
 		requiredInputFiles,
+		validateZones,
+		validateHierarchy,
 		isConverterReady
 	};
 
