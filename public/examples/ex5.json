@@ -597,10 +597,7 @@
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e",
 						"name": "Protons",
 						"type": "Filter",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						}
+						"particle_PDG": 2212
 					}
 				],
 				"metadata": {
@@ -28834,10 +28831,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "Dose_protons"
@@ -28999,10 +28993,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "TLET_Protons"
@@ -29553,10 +29544,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "DLET_Protons"

@@ -437,10 +437,7 @@
 						"uuid": "8f5e7196-e911-4ee4-b5c8-8d08fe2e3c93",
 						"name": "protons",
 						"type": "Filter",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						}
+						"particle_PDG": 2212
 					},
 					{
 						"uuid": "1754e9a0-b1ae-4e2d-9894-58a105dde80e",
@@ -30819,10 +30816,7 @@
 					},
 					"filterRef": {
 						"name": "protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "8f5e7196-e911-4ee4-b5c8-8d08fe2e3c93"
 					},
 					"name": "KineticEnergyProtons"

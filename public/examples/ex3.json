@@ -328,10 +328,7 @@
 				"filters": [
 					{
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -213323,10 +213320,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -213632,10 +213626,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -214312,10 +214303,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -214608,10 +214596,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -214762,10 +214747,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -214918,10 +214900,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -215194,10 +215173,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
@@ -215574,10 +215550,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"type": "Filter",
 						"uuid": "9d0bae09-9ebe-46fe-9e59-bd7888db9442"
 					},
