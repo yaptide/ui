@@ -43,6 +43,7 @@ interface JobMetadata {
 	inputType: SimulationSourceType;
 	phase: 'initializing' | 'loading' | 'preparing';
 	datasetType?: Geant4DatasetsType;
+	lastPreparation?: DatasetPreparationInfo;
 }
 
 export default class Geant4LocalWorkerSimulationService implements SimulationService {
@@ -226,14 +227,19 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 			return undefined;
 		}
 
-		const fromCache = metadata.datasetType === Geant4DatasetsType.FULL;
 		const isFullDataset = metadata.datasetType === Geant4DatasetsType.FULL;
 		const totalCount = isFullDataset ? GEANT4_DATASETS.length : 0;
+
+		const remember = (preparation: DatasetPreparationInfo): DatasetPreparationInfo => {
+			metadata.lastPreparation = preparation;
+
+			return preparation;
+		};
 
 		if (metadata.phase === 'initializing') {
 			return {
 				stage: 'initializing',
-				fromCache,
+				fromCache: false,
 				completedCount: 0,
 				totalCount: 0
 			};
@@ -242,7 +248,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		if (metadata.phase === 'preparing') {
 			return {
 				stage: 'preparing',
-				fromCache,
+				fromCache: false,
 				completedCount: 0,
 				totalCount
 			};
@@ -250,24 +256,25 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 
 		const base: DatasetPreparationInfo = {
 			stage: 'loading',
-			fromCache,
+			fromCache: false,
 			completedCount: 0,
 			totalCount
 		};
 
 		if (!isFullDataset || !worker.getIsInitialized()) {
-			return base;
+			return remember(base);
 		}
 
 		try {
 			const progress = await worker.pollDatasetProgress();
 
 			if (!progress) {
-				return base;
+				return remember(base);
 			}
 
 			let completedCount = 0;
 			let activeDataset: string | undefined;
+			let activeDatasetFromCache = false;
 			let weightedProgress = 0;
 
 			for (const dataset of GEANT4_DATASETS) {
@@ -281,20 +288,25 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 					completedCount += 1;
 				} else if (!activeDataset) {
 					activeDataset = dataset.name;
+					activeDatasetFromCache = entry.fromCache ?? false;
 				}
 
 				weightedProgress += entry.progress * dataset.approximateSizeMB;
 			}
 
-			return {
+			return remember({
 				...base,
+				fromCache: activeDatasetFromCache,
 				completedCount,
 				activeDataset,
 				overallProgress:
 					TOTAL_DATASET_SIZE_MB > 0 ? weightedProgress / TOTAL_DATASET_SIZE_MB : undefined
-			};
+			});
 		} catch {
-			return base;
+			// Timeout or a terminated worker: show the last known progress so
+			// the bar does not fall back to zero and a single busy worker does
+			// not stall the refresh of all the other cards.
+			return metadata.lastPreparation ?? base;
 		}
 	}
 
@@ -303,10 +315,7 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 		const { jobId } = info;
 
 		if (cache && this.responseCache.jobStatusData.hasOwnProperty(info.jobId)) {
-			const cached = this.responseCache.jobStatusData[info.jobId];
-			cached.datasetPreparation = await this.getDatasetPreparation(jobId);
-
-			return cached;
+			return this.responseCache.jobStatusData[info.jobId];
 		}
 
 		if (!this.workers.hasOwnProperty(info.jobId)) {
@@ -549,7 +558,6 @@ export default class Geant4LocalWorkerSimulationService implements SimulationSer
 				platform: 'DIRECT'
 			},
 			jobTasksStatus: this.getJobTasksStatus(jobId),
-			datasetPreparation: await this.getDatasetPreparation(jobId),
 			input: {
 				inputType: this.jobsMetadata[jobId].inputType,
 				inputFiles: this.inputFiles[jobId] as InputFilesRecord<Geant4InputFilesNames, ''>,

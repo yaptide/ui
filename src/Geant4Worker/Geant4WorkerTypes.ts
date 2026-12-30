@@ -21,6 +21,7 @@ export type Geant4WorkerMessageFile = {
 export type Geant4WorkerDatasetProgress = {
 	stage: 'downloading' | 'preparing' | 'done';
 	progress: number;
+	fromCache?: boolean;
 };
 
 export type Geant4WorkerMessageDatasetProgress = Record<string, Geant4WorkerDatasetProgress>;

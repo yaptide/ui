@@ -5,8 +5,12 @@ import { useRef } from 'react';
 import { useStore } from '../../../../services/StoreService';
 import { StatusState } from '../../../../types/ResponseTypes';
 import { SimulationCardProps } from './SimulationCard';
-import { SimulationProgress } from './SimulationCardContent';
-import SimulationCardHelpers from './SimulationCardHelpers';
+import {
+	needsProgressBar,
+	SimulationPreparation,
+	SimulationProgress
+} from './SimulationCardContent';
+import SimulationCardHelpers, { getSimulationDisplayState } from './SimulationCardHelpers';
 
 export default function SimulationCardSmall({
 	simulationStatus,
@@ -31,13 +35,10 @@ export default function SimulationCardSmall({
 
 	const formatDateTime = (date: Date) => formatDate(date, 'yyyy-MM-dd HH:mm:ss');
 
-	const highlightColor = statusColor(
-		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
-	);
+	const displayState = getSimulationDisplayState(simulationStatus);
+	const highlightColor = statusColor(displayState);
 
-	const highlightContrastColor = statusContrastColor(
-		simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
-	);
+	const highlightContrastColor = statusContrastColor(displayState);
 
 	const cardRef = useRef(null);
 
@@ -80,23 +81,24 @@ export default function SimulationCardSmall({
 					<Chip
 						variant='filled'
 						size='small'
-						label={
-							simulationStatus.localData
-								? StatusState.LOCAL
-								: simulationStatus.jobState
-						}
+						label={getSimulationDisplayState(simulationStatus)}
 						sx={{
 							backgroundColor: highlightColor,
 							color: highlightContrastColor,
 							width: 'fit-content'
 						}}
 					/>
-					{simulationStatus.jobState === StatusState.RUNNING && (
-						<SimulationProgress
-							formatedStartDate={formatDateTime(startDate)}
-							duration={duration}
-							simulationStatus={simulationStatus}
-						/>
+					{simulationStatus.jobState === StatusState.PENDING &&
+					simulationStatus.datasetPreparation ? (
+						<SimulationPreparation preparation={simulationStatus.datasetPreparation} />
+					) : (
+						needsProgressBar(simulationStatus.jobState) && (
+							<SimulationProgress
+								formatedStartDate={formatDateTime(startDate)}
+								duration={duration}
+								simulationStatus={simulationStatus}
+							/>
+						)
 					)}
 					<ButtonGroup fullWidth>
 						<Button

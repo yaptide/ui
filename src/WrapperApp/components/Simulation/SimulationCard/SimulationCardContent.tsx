@@ -9,6 +9,7 @@ import {
 } from '../../../../types/ResponseTypes';
 import { TaskTotals, taskTotals } from '../../../../util/taskTotals';
 import { millisecondsToTimeString } from '../../../../util/time';
+import { getSimulationDisplayState } from './SimulationCardHelpers';
 
 interface SimulationCardContentProps {
 	duration: number;
@@ -54,6 +55,7 @@ export function SimulationProgress(props: {
 				<Typography color='textDisabled'>{millisecondsToTimeString(duration)}</Typography>
 			</Box>
 			<LinearProgress
+				aria-label='Simulation progress'
 				variant='buffer'
 				sx={{
 					'height': 18,
@@ -88,7 +90,7 @@ export function SimulationPreparation(props: { preparation: DatasetPreparationIn
 					? `Loading datasets from cache${counter}${suffix}`
 					: `Preparing datasets${counter}${suffix}`;
 
-	const determinate = stage === 'loading' && overallProgress !== undefined;
+	const determinate = stage === 'loading' && !fromCache && overallProgress !== undefined;
 
 	const progressValue = determinate ? overallProgress! * 100 : 0;
 
@@ -96,8 +98,9 @@ export function SimulationPreparation(props: { preparation: DatasetPreparationIn
 		<>
 			<Typography color='textDisabled'>{label}</Typography>
 			<LinearProgress
+				aria-label={label}
 				color='secondary'
-				variant='buffer'
+				variant={determinate ? 'buffer' : 'indeterminate'}
 				value={progressValue}
 				valueBuffer={1}
 				sx={{
@@ -137,9 +140,7 @@ export const SimulationCardContent = ({
 				<Chip
 					variant='filled'
 					size='small'
-					label={
-						simulationStatus.localData ? StatusState.LOCAL : simulationStatus.jobState
-					}
+					label={getSimulationDisplayState(simulationStatus)}
 					sx={{ backgroundColor: highlightColor, color: highlightContrastColor }}
 				/>
 				{totals && (

@@ -13,11 +13,12 @@ export enum StatusState {
 	COMPLETED = 'COMPLETED',
 	LOCAL = 'LOCAL',
 	CANCELED = 'CANCELED',
+	PREPARING = 'PREPARING',
 	UNKNOWN = 'UNKNOWN'
 }
 
 export const ValidStatusStates = Object.values(StatusState).filter(
-	v => v !== StatusState.UNKNOWN && v !== StatusState.LOCAL
+	v => v !== StatusState.UNKNOWN && v !== StatusState.LOCAL && v !== StatusState.PREPARING
 );
 
 export type YaptideResponse = {

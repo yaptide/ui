@@ -7,10 +7,29 @@ import { useRemoteWorkerSimulation } from '../../../../services/RemoteWorkerSimu
 import { titleToKebabCase } from '../../../../ThreeEditor/components/Dialog/CustomDialog';
 import { YaptideEditor } from '../../../../ThreeEditor/js/YaptideEditor';
 import { JobLogs } from '../../../../types/RequestTypes';
-import { JobStatusData, SimulationInputFiles, StatusState } from '../../../../types/ResponseTypes';
+import {
+	DatasetPreparationInfo,
+	JobStatusData,
+	SimulationInputFiles,
+	StatusState
+} from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
 
 const NO_LOGS_MESSAGE = 'No log files are available for this simulation';
+
+export function getSimulationDisplayState(simulationStatus: {
+	localData?: boolean;
+	jobState?: StatusState;
+	datasetPreparation?: DatasetPreparationInfo;
+}): StatusState | undefined {
+	if (simulationStatus.localData) return StatusState.LOCAL;
+
+	if (simulationStatus.jobState === StatusState.PENDING && simulationStatus.datasetPreparation) {
+		return StatusState.PREPARING;
+	}
+
+	return simulationStatus.jobState;
+}
 
 interface SimulationCardHelpersProps {
 	loadResults: ((jobId: string | null) => void) | undefined;
@@ -57,6 +76,8 @@ const SimulationCardHelpers = ({
 				return 'grey.600';
 			case StatusState.PENDING:
 				return 'secondary.main';
+			case StatusState.PREPARING:
+				return 'secondary.main';
 			default:
 				return '';
 		}
@@ -79,6 +100,8 @@ const SimulationCardHelpers = ({
 			case StatusState.CANCELED:
 				return 'common.white';
 			case StatusState.PENDING:
+				return 'secondary.contrastText';
+			case StatusState.PREPARING:
 				return 'secondary.contrastText';
 			default:
 				return 'common.white';

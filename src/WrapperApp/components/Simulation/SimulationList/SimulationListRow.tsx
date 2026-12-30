@@ -32,7 +32,9 @@ import {
 import { taskTotals } from '../../../../util/taskTotals';
 import { millisecondsToTimeString } from '../../../../util/time';
 import { needsProgressBar, simulationProgress } from '../SimulationCard/SimulationCardContent';
-import SimulationCardHelpers from '../SimulationCard/SimulationCardHelpers';
+import SimulationCardHelpers, {
+	getSimulationDisplayState
+} from '../SimulationCard/SimulationCardHelpers';
 import { computeDurationMs, formatDateTimeSafe, formatNumber } from './SimulationListHelpers';
 import { SimulationListRowDetails } from './SimulationListRowDetails';
 
@@ -76,9 +78,7 @@ export function SimulationListRow({
 		yaptideEditor
 	});
 
-	const effectiveState = simulationStatus.localData
-		? StatusState.LOCAL
-		: simulationStatus.jobState;
+	const effectiveState = getSimulationDisplayState(simulationStatus);
 	const highlightColor = statusColor(effectiveState);
 	const totals = taskTotals(simulationStatus);
 	const progressPercent = simulationProgress(totals);
