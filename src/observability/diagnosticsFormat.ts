@@ -39,6 +39,7 @@ const MEASUREMENT_LABELS: Record<string, string> = {
 	'converter.pyodide_init': 'Converter start-up (Pyodide)',
 	'converter.convert': 'Conversion to input files',
 	'converter.detect': 'Simulator detection',
+	'converter.check_overlaps': 'Overlap check',
 	'geant4.wasm_init': 'Geant4 start-up (WebAssembly)',
 	'geant4.datasets_load': 'Geant4 dataset loading',
 	'geant4.simulation': 'Geant4 simulation in the browser',

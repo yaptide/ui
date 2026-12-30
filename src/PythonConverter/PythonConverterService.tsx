@@ -42,6 +42,21 @@ const [usePythonConverter, PythonConverterContextProvider] =
 
 const PYODIDE_LOADED = 'PYODIDE_LOADED';
 
+async function measureOverlapCheck<T>(check: () => Promise<T>) {
+	try {
+		return await measure('converter.check_overlaps', check);
+	} catch (error) {
+		captureError(error, {
+			area: 'converter',
+			level: 'warning',
+			attributes: { stage: 'check_overlaps' },
+			projectData: true
+		});
+
+		throw error;
+	}
+}
+
 /**
  *	PythonConverter  is react wrapper for pyodide.js and converter module.
  *	There can be only one instance of PythonConverter in the whole application.
@@ -138,12 +153,14 @@ const PythonConverter = (props: PythonConverterProps) => {
 	);
 
 	const validateZones = useCallback(
-		async (editorJson: EditorJson) => await workerRef.current!.validateZones(editorJson),
+		(editorJson: EditorJson) =>
+			measureOverlapCheck(() => workerRef.current!.validateZones(editorJson)),
 		[]
 	);
 
 	const validateHierarchy = useCallback(
-		async (editorJson: EditorJson) => await workerRef.current!.validateHierarchy(editorJson),
+		(editorJson: EditorJson) =>
+			measureOverlapCheck(() => workerRef.current!.validateHierarchy(editorJson)),
 		[]
 	);
 
