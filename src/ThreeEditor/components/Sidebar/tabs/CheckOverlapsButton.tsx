@@ -13,6 +13,8 @@ import { SimulatorType } from '../../../../types/RequestTypes';
 import { useSignal } from '../../../../util/hooks/signals';
 import { YaptideEditor } from '../../../js/YaptideEditor';
 
+const MAX_LISTED_PROBLEMS = 10;
+
 function formatZoneProblems({ overlaps, outside_world }: ZoneValidationResult): string[] {
 	return [
 		...overlaps.map(([a, b]) => `Zones "${a}" and "${b}" overlap`),
@@ -29,6 +31,15 @@ function formatHierarchyProblems({
 		...outside_parent.map(
 			([figure, parent]) => `Figure "${figure}" sticks out of its parent "${parent}"`
 		)
+	];
+}
+
+function shortenList(problems: string[]): string[] {
+	if (problems.length <= MAX_LISTED_PROBLEMS) return problems;
+
+	return [
+		...problems.slice(0, MAX_LISTED_PROBLEMS),
+		`...and ${problems.length - MAX_LISTED_PROBLEMS} more`
 	];
 }
 
@@ -83,7 +94,7 @@ export function CheckOverlapsButton({ editor }: { editor: YaptideEditor }) {
 			messageKey.current =
 				problems.length === 0
 					? showMessage(['No overlaps found'], 'success')
-					: showMessage(problems, 'warning');
+					: showMessage(shortenList(problems), 'warning');
 		} catch (e) {
 			if (run !== runId.current) return;
 
