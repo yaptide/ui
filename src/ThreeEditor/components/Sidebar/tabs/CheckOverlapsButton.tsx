@@ -52,19 +52,23 @@ export function CheckOverlapsButton({ editor }: { editor: YaptideEditor }) {
 	const { isConverterReady, validateZones, validateHierarchy } = usePythonConverter();
 	const [isChecking, setIsChecking] = useState(false);
 	const messageKey = useRef<SnackbarKey | undefined>(undefined);
+	const runId = useRef(0);
 
 	const closeMessage = useCallback(() => {
+		runId.current++; // also drops the result of a running check
+
 		if (messageKey.current !== undefined) closeSnackbar(messageKey.current);
 		messageKey.current = undefined;
 	}, []);
 
 	useSignal(editor, ['editorCleared', 'projectChanged'], closeMessage);
 
-	// the sidebar is unmounted on other tabs, so the message is closed when leaving the editor
+	// close the message when leaving the Geometry tab or the editor
 	useEffect(() => closeMessage, [closeMessage]);
 
 	const handleClick = async () => {
 		closeMessage();
+		const run = runId.current;
 		setIsChecking(true);
 
 		try {
@@ -74,11 +78,15 @@ export function CheckOverlapsButton({ editor }: { editor: YaptideEditor }) {
 					? formatHierarchyProblems(await validateHierarchy(editorJson))
 					: formatZoneProblems(await validateZones(editorJson));
 
+			if (run !== runId.current) return;
+
 			messageKey.current =
 				problems.length === 0
 					? showMessage(['No overlaps found'], 'success')
 					: showMessage(problems, 'warning');
 		} catch (e) {
+			if (run !== runId.current) return;
+
 			console.error(e);
 			messageKey.current = showMessage(['Could not check overlaps'], 'error');
 		} finally {
