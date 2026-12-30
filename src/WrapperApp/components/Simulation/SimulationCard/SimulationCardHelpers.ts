@@ -6,13 +6,17 @@ import { useLoader } from '../../../../services/LoaderService';
 import { useRemoteWorkerSimulation } from '../../../../services/RemoteWorkerSimulationContextProvider';
 import { titleToKebabCase } from '../../../../ThreeEditor/components/Dialog/CustomDialog';
 import { YaptideEditor } from '../../../../ThreeEditor/js/YaptideEditor';
+import { JobLogs } from '../../../../types/RequestTypes';
 import { JobStatusData, SimulationInputFiles, StatusState } from '../../../../types/ResponseTypes';
 import { FullSimulationData } from '../../../../types/SimulationService';
+
+const NO_LOGS_MESSAGE = 'No log files are available for this simulation';
 
 interface SimulationCardHelpersProps {
 	loadResults: ((jobId: string | null) => void) | undefined;
 	setDisableLoadJson: React.Dispatch<React.SetStateAction<boolean>>;
-	showInputFiles: ((inputFiles?: SimulationInputFiles | undefined) => void) | undefined;
+	showInputFiles: ((inputFiles?: SimulationInputFiles, title?: string) => void) | undefined;
+	goToEditor?: () => void;
 	simulationStatus: JobStatusData;
 	yaptideEditor: YaptideEditor | undefined;
 }
@@ -21,6 +25,7 @@ const SimulationCardHelpers = ({
 	loadResults,
 	setDisableLoadJson,
 	showInputFiles,
+	goToEditor,
 	simulationStatus,
 	yaptideEditor
 }: SimulationCardHelpersProps) => {
@@ -57,6 +62,29 @@ const SimulationCardHelpers = ({
 		}
 	};
 
+	const statusContrastColor = (status?: StatusState) => {
+		switch (status) {
+			case StatusState.FAILED:
+				return 'error.contrastText';
+			case StatusState.RUNNING:
+				return 'info.contrastText';
+			case StatusState.COMPLETED:
+				return 'success.contrastText';
+			case StatusState.LOCAL:
+				return 'warning.contrastText';
+			case StatusState.MERGING_QUEUED:
+				return 'info.contrastText';
+			case StatusState.MERGING_RUNNING:
+				return 'info.contrastText';
+			case StatusState.CANCELED:
+				return 'common.white';
+			case StatusState.PENDING:
+				return 'secondary.contrastText';
+			default:
+				return 'common.white';
+		}
+	};
+
 	const onClickLoadResults = () => {
 		loadResults?.call(null, simulationStatus.jobId);
 	};
@@ -64,14 +92,32 @@ const SimulationCardHelpers = ({
 	const onClickInputFiles = async () => {
 		const inputFiles = await getJobInputs(simulationStatus);
 
-		showInputFiles?.call(null, inputFiles?.input.inputFiles);
+		showInputFiles?.call(null, inputFiles?.input.inputFiles, simulationStatus.title);
 	};
 
 	const onClickShowError = async (simulation: JobStatusData<StatusState.FAILED>) => {
 		const errorWindow = window.open();
 
-		const logfile = await getJobLogs(simulation);
-		const logfiles = Object.entries(logfile?.logfiles ?? {}).map(([key, value]) => {
+		const closeWithError = (message: string) => {
+			errorWindow?.close();
+			enqueueSnackbar(message, { variant: 'error' });
+		};
+
+		let logfile: JobLogs | undefined;
+
+		try {
+			logfile = await getJobLogs(simulation);
+		} catch (error) {
+			const logsNotFound = error instanceof Response && error.status === 404;
+
+			return closeWithError(logsNotFound ? NO_LOGS_MESSAGE : 'Could not load the log files');
+		}
+
+		const logfileEntries = Object.entries(logfile?.logfiles ?? {});
+
+		if (logfileEntries.length === 0) return closeWithError(NO_LOGS_MESSAGE);
+
+		const logfiles = logfileEntries.map(([key, value]) => {
 			return `<details><summary><h2 style="display: inline;">${key}</h2></summary><pre>${value}</pre></details>`;
 		});
 
@@ -117,11 +163,12 @@ const SimulationCardHelpers = ({
 			return enqueueSnackbar('Could not load json file', { variant: 'error' });
 		}
 
-		loadFromJson(inputJson);
+		loadFromJson(inputJson, goToEditor);
 	};
 
 	return {
 		statusColor,
+		statusContrastColor,
 		onClickLoadResults,
 		onClickInputFiles,
 		onClickShowError,

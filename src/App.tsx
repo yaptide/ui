@@ -1,16 +1,18 @@
 import { createTheme } from '@mui/material';
-import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
+import { lighten, styled, StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { SnackbarProvider } from 'notistack';
+import { MaterialDesignContent, SnackbarProvider } from 'notistack';
 import { cloneElement, JSX, ReactElement, useMemo } from 'react';
 import * as THREE from 'three';
 
 import { ConfigProvider } from './config/ConfigService';
+import { TelemetryConsentPrompt } from './observability';
 import { PythonConverterService } from './PythonConverter/PythonConverterService';
 import { Auth } from './services/AuthService';
 import { DialogProvider } from './services/DialogService';
 import { Geant4DatasetContextProvider } from './services/Geant4DatasetContextProvider';
 import { Geant4LocalWorkerSimulationContextProvider } from './services/Geant4LocalWorkerSimulationContextProvider';
+import { InputFilesProvider } from './services/InputFilesContextProvider';
 import { KeycloakAuth } from './services/KeycloakAuthService';
 import { Loader } from './services/LoaderService';
 import { RemoteWorkerSimulationContextProvider } from './services/RemoteWorkerSimulationContextProvider';
@@ -59,6 +61,39 @@ function ServiceTree({ services, children }: { services: ReactElement[]; childre
 	}, children);
 }
 
+const SnackbarContent = styled(MaterialDesignContent)(({ theme }) => ({
+	'&.notistack-MuiContent-success': {
+		backgroundColor: theme.palette.success.main,
+		color: theme.palette.success.contrastText
+	},
+	'&.notistack-MuiContent-error': {
+		backgroundColor: theme.palette.error.main,
+		color: theme.palette.error.contrastText
+	},
+	'&.notistack-MuiContent-info': {
+		backgroundColor: theme.palette.info.main,
+		color: theme.palette.info.contrastText
+	},
+	'&.notistack-MuiContent-warning': {
+		backgroundColor: theme.palette.warning.main,
+		color: theme.palette.warning.contrastText
+	}
+}));
+
+// In dark mode MUI darkens contained button backgrounds on hover (palette.<color>.dark), which
+// breaks contrast with the dark contrastText — so there `dark` is lighter than `main`.
+const paletteColor = (isDark: boolean, darkMain: string, lightMain: string) => {
+	const main = isDark ? darkMain : lightMain;
+
+	return {
+		main,
+		contrastText: isDark ? '#101010' : '#FFFFFF',
+		...(isDark && { dark: lighten(main, 0.15) })
+	};
+};
+
+const ROVING_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+
 function App() {
 	const prefersDarkMode = useMediaQuery('(prefers-color-scheme: dark)');
 	const theme = useMemo(
@@ -72,21 +107,47 @@ function App() {
 					background: {
 						default: prefersDarkMode ? '#101010' : '#ddd'
 					},
-					primary: {
-						main: '#248c5e'
-					},
-					secondary: {
-						main: prefersDarkMode ? '#b098da' : '#8261c3'
-					},
+					primary: paletteColor(prefersDarkMode, '#2EB376', '#1E734C'),
+					secondary: paletteColor(prefersDarkMode, '#C4A9F2', '#674D99'),
 					accordion: {
 						main: prefersDarkMode ? '#343434' : '#e9e9e9'
-					}
+					},
+					error: paletteColor(prefersDarkMode, '#F23636', '#B32828'),
+					success: paletteColor(prefersDarkMode, '#3EA642', '#1B7345'),
+					info: paletteColor(prefersDarkMode, '#0288D1', '#0A5899'),
+					warning: paletteColor(prefersDarkMode, '#E68A00', '#8F4E00')
 				},
 				typography: {
 					fontSize: 11
 				},
 				dimensions: {
 					navDrawerWidth: 200
+				},
+				components: {
+					MuiToggleButton: {
+						defaultProps: {
+							tabIndex: 0,
+							onKeyDown: event => {
+								if (ROVING_KEYS.includes(event.key)) event.stopPropagation();
+							}
+						}
+					},
+					MuiAutocomplete: {
+						defaultProps: {
+							onMouseDownCapture: event => {
+								const target = event.target;
+
+								if (
+									event.button !== 0 &&
+									target instanceof HTMLInputElement &&
+									target.classList.contains('MuiAutocomplete-input')
+								)
+									target.dispatchEvent(
+										new MouseEvent('mousedown', { bubbles: true, button: 0 })
+									);
+							}
+						}
+					}
 				},
 				cssVariables: true
 			}),
@@ -100,7 +161,16 @@ function App() {
 				<ConfigProvider />,
 				<StyledEngineProvider injectFirst />,
 				<ThemeProvider theme={theme} />,
-				<SnackbarProvider maxSnack={3} />,
+				<SnackbarProvider
+					maxSnack={3}
+					Components={{
+						success: SnackbarContent,
+						error: SnackbarContent,
+						info: SnackbarContent,
+						warning: SnackbarContent
+					}}
+				/>,
+				<TelemetryConsentPrompt />,
 				<KeycloakAuth />,
 				<Store />,
 				<Geant4DatasetContextProvider />,
@@ -108,6 +178,7 @@ function App() {
 				<Auth />,
 				<RemoteWorkerSimulationContextProvider />,
 				<PythonConverterService />,
+				<InputFilesProvider />,
 				<Geant4LocalWorkerSimulationContextProvider />,
 				<Loader />
 			]}>

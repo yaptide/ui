@@ -1,10 +1,9 @@
+import { OverrideMap } from '../../Base/SimulationZone';
 import ConfigurationElement from './ConfigurationElement';
 import MaterialConfigurationElement from './MaterialConfigurationElement';
 import { ScoringQuantityConfigurator } from './ScoringQuantityConfigurator';
 
-export default class MaterialPropertiesOverridesConfigurationElement
-	implements ConfigurationElement
-{
+export default class MaterialPropertiesOverridesConfigurationElement implements ConfigurationElement {
 	private readonly materialConfig;
 
 	constructor(materialConfig: MaterialConfigurationElement) {
@@ -23,7 +22,9 @@ export default class MaterialPropertiesOverridesConfigurationElement
 		return this.materialConfig.materialPropertiesOverrides;
 	}
 
-	set(value: unknown) {}
+	set(value: unknown) {
+		this.materialConfig.materialPropertiesOverrides = value as OverrideMap;
+	}
 
 	applySerialize(configurator: ScoringQuantityConfigurator) {
 		return {};

@@ -2,14 +2,17 @@ import { Backdrop, CircularProgress, Theme, Typography } from '@mui/material';
 import { KeycloakTokenParsed } from 'keycloak-js';
 import ky, { HTTPError, KyInstance } from 'ky';
 import { useSnackbar } from 'notistack';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useConfig } from '../config/ConfigService';
+import { setRedactedValues } from '../observability';
+import { createHttpTelemetry } from '../observability/httpInstrumentation';
 import { RequestAuthLogin, RequestAuthLogout, RequestAuthRefresh } from '../types/RequestTypes';
 import {
 	ResponseAuthLogin,
 	ResponseAuthRefresh,
 	ResponseAuthStatus,
+	ResponseRoot,
 	YaptideResponse
 } from '../types/ResponseTypes';
 import { hasFields } from '../util/customGuards';
@@ -66,6 +69,7 @@ export interface AuthContext {
 	user: AuthUser | null;
 	isAuthorized: boolean;
 	isServerReachable: boolean;
+	localUsersEnabled: boolean;
 	login: (...args: RequestAuthLogin) => void;
 	logout: (...args: RequestAuthLogout) => void;
 	refresh: (...args: RequestAuthRefresh) => void;
@@ -73,33 +77,56 @@ export interface AuthContext {
 }
 
 const [useAuth, AuthContextProvider] = createGenericContext<AuthContext>();
-const ignored_messages = ['No token provided', 'Job with provided ID does not exist'];
+const ignored_messages = [
+	'No token provided',
+	'Job with provided ID does not exist',
+	'Logfiles are unavailable'
+];
 
 const Auth = ({ children }: GenericContextProviderProps) => {
 	const { backendUrl, demoMode } = useConfig();
 	const [user, setUser] = useState<AuthUser | null>(load(StorageKey.USER, isAuthUser));
+	const userRef = useRef(user);
 	const [reachInterval, setReachInterval] = useState<number>();
 	const [refreshInterval, setRefreshInterval] = useState<number | undefined>(180000); // 3 minutes in ms default interval for refresh token
 	const { keycloak, initialized } = useKeycloakAuth();
 	const [keyCloakInterval, setKeyCloakInterval] = useState<number>();
 	const [isServerReachable, setIsServerReachable] = useState<boolean | null>(null);
+	const [localUsersEnabled, setLocalUsersEnabled] = useState(true);
 	const { enqueueSnackbar } = useSnackbar();
 	const { open: openRejectKeycloakUserDialog } = useDialog('rejectKeycloak');
 	const { open: openRejectKeycloakRefreshUserDialog } = useDialog('rejectKeycloakRefresh');
 
 	const isAuthorized = useMemo(() => user !== null || demoMode, [demoMode, user]);
 
+	// names of the logged-in user never reach telemetry
+	const tokenParsed = keycloak?.tokenParsed;
+	useEffect(() => {
+		setRedactedValues([
+			user?.username,
+			tokenParsed?.preferred_username,
+			tokenParsed?.name,
+			tokenParsed?.email
+		]);
+	}, [user, tokenParsed]);
+
 	useEffect(() => {
 		setReachInterval(isServerReachable ? 180000 : undefined);
 	}, [isServerReachable]);
+
+	const httpTelemetry = useMemo(
+		() => createHttpTelemetry(backendUrl, { retriesEveryStatus: true }),
+		[backendUrl]
+	);
 
 	const kyRef = useMemo(
 		() =>
 			ky.create({
 				credentials: 'include',
-				prefixUrl: backendUrl,
-				//overwrite default json parser to convert snake_case to camelCase
-				parseJson: (text: string) => {
+				prefix: backendUrl,
+				fetch: httpTelemetry.fetch,
+				parseJson: (text: string, { response }) => {
+					if (text === '' && response.ok) return text;
 					const json = JSON.parse(text);
 
 					if (typeof json === 'object' && json) return snakeToCamelCase(json, true);
@@ -108,29 +135,44 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 					return text;
 				},
 				hooks: {
+					beforeError: httpTelemetry.hooks.beforeError,
 					afterResponse: [
-						async (_request, _options, response) => {
-							if (response?.status in [401, 403]) setUser(null);
-							if (response?.status === 403)
-								enqueueSnackbar('Please log in again.', { variant: 'warning' });
+						// first, so it records the response before the hook below rejects it
+						...httpTelemetry.hooks.afterResponse,
+						async ({ request, options, response, retryCount }) => {
+							try {
+								if (response?.status === 403)
+									enqueueSnackbar('Please log in again.', { variant: 'warning' });
 
-							if (response?.status > 300) {
-								const message = await response
-									.json()
-									.then(parseYaptideResponseMessage);
+								if (response?.status > 300) {
+									const message = await response
+										.json()
+										.then(parseYaptideResponseMessage)
+										.catch(() => undefined);
 
-								if (!ignored_messages.includes(message))
-									enqueueSnackbar(message, {
-										variant: 'error'
-									});
+									if (message && !ignored_messages.includes(message))
+										enqueueSnackbar(message, {
+											variant: 'error'
+										});
 
-								return Promise.reject(response);
+									return await Promise.reject(response);
+								}
+							} catch (error) {
+								const { limit, methods } = options.retry;
+
+								if (
+									retryCount < limit &&
+									methods.some(method => method.toUpperCase() === request.method)
+								)
+									return ky.retry();
+
+								throw error;
 							}
 						}
 					]
 				}
 			}),
-		[backendUrl, enqueueSnackbar]
+		[backendUrl, enqueueSnackbar, httpTelemetry]
 	);
 
 	const kyIntervalRef = useMemo(
@@ -150,8 +192,12 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 
 		return kyIntervalRef
 			.get(``)
-			.json<YaptideResponse>()
-			.then(r => !!r.message)
+			.json<ResponseRoot>()
+			.then(r => {
+				setLocalUsersEnabled(r.localUsersEnabled ?? true);
+
+				return !!r.message;
+			})
 			.then(status =>
 				setIsServerReachable(prev => {
 					if (prev !== null && status !== prev)
@@ -330,6 +376,8 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 	const refresh = useCallback(async () => {
 		if (user?.source === 'keycloak' && isAuthorized) return tokenVerification();
 
+		if (user === null) return;
+
 		if (demoMode || !isServerReachable) {
 			setRefreshInterval(undefined);
 			setUser(null);
@@ -343,12 +391,21 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 				.json<ResponseAuthRefresh>();
 
 			return setRefreshInterval(getRefreshDelay(accessExp));
-		} catch (_) {}
+		} catch (error) {
+			const sessionRejected = error instanceof Response && [401, 403].includes(error.status);
+			const sessionStillActive = userRef.current === user;
+
+			if (sessionRejected && sessionStillActive) {
+				setRefreshInterval(undefined);
+				setUser(null);
+			}
+		}
 	}, [demoMode, isAuthorized, isServerReachable, kyIntervalRef, tokenVerification, user]);
 
 	const authKy = useMemo(() => kyRef, [kyRef]);
 
 	useEffect(() => {
+		userRef.current = user;
 		save(StorageKey.USER, user);
 	}, [user]);
 
@@ -360,6 +417,7 @@ const Auth = ({ children }: GenericContextProviderProps) => {
 				user,
 				isAuthorized,
 				isServerReachable: Boolean(isServerReachable),
+				localUsersEnabled,
 				login,
 				logout,
 				authKy,

@@ -1,14 +1,18 @@
 import AutoStoriesIcon from '@mui/icons-material/AutoStories';
 import GitHubIcon from '@mui/icons-material/GitHub';
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import PersonIcon from '@mui/icons-material/Person';
 import { Box, List, useTheme } from '@mui/material';
 import Typography from '@mui/material/Typography';
 import { SyntheticEvent, useMemo } from 'react';
 
 import { useConfig } from '../../../config/ConfigService';
+import { getTelemetryConfig } from '../../../observability/telemetry';
 import { AuthContext, useAuth } from '../../../services/AuthService';
+import { useDialog } from '../../../services/DialogService';
 import { useStore } from '../../../services/StoreService';
 import deployInfo from '../../../util/identify/deployInfo.json';
+import { testIds } from '../../../util/testIds';
 import YaptideDark from './logos/Yaptide';
 import YaptideLight from './logos/YaptideLight';
 import NavPanelElement from './NavPanelElement';
@@ -17,8 +21,6 @@ import { useMenuOptions } from './useMenuOptions';
 type NavPanelProps = {
 	handleChange: (event: SyntheticEvent, value: string) => void;
 	tabsValue: string;
-	open: boolean;
-	setOpen: (open: boolean) => void;
 };
 
 function Title() {
@@ -114,10 +116,13 @@ export default function NavPanel(props: NavPanelProps) {
 	const menuOptions = useMenuOptions(resultsSimulationData?.data);
 
 	const { handleChange, tabsValue } = props;
+	const { open: openDiagnostics } = useDialog('diagnostics');
 
 	return (
 		<Box
-			aria-label='Navigation drawer for the YAPTIDE application'
+			component='nav'
+			aria-label='Main navigation'
+			data-testid={testIds.navDrawer}
 			sx={{
 				display: 'flex',
 				flexDirection: 'column',
@@ -165,6 +170,19 @@ export default function NavPanel(props: NavPanelProps) {
 							type: 'link'
 						}}
 					/>
+					{getTelemetryConfig().enabled && (
+						<NavPanelElement
+							menuOption={{
+								label: 'Diagnostics',
+								tooltipLabel: 'Diagnostics',
+								value: 'diagnostics',
+								disabled: false,
+								icon: <MonitorHeartIcon fontSize='large' />
+							}}
+							open={true}
+							handleChange={() => openDiagnostics()}
+						/>
+					)}
 					<NavPanelElement
 						menuOption={{
 							label: deployInfo.commit,

@@ -1,10 +1,16 @@
 import * as Comlink from 'comlink';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
+import { captureError, measure, startTimer } from '../observability';
 import { createGenericContext } from '../services/GenericContext';
 import { EditorJson } from '../ThreeEditor/js/EditorJson';
 import { SimulatorType } from '../types/RequestTypes';
 import { SimulationInputFiles } from '../types/ResponseTypes';
+import {
+	fromConverterDetection,
+	RequiredInputFiles,
+	SimulatorDetection
+} from '../WrapperApp/components/InputEditor/simulatorDetection';
 import { PythonWorker } from './PythonWorker';
 
 declare global {
@@ -24,6 +30,8 @@ export interface PythonConverterContext {
 		editorJson: EditorJson,
 		simulator: SimulatorType
 	) => Promise<Map<keyof RemoveIndex<SimulationInputFiles>, string>>;
+	detectSimulators: (files: Record<string, string>) => Promise<SimulatorDetection>;
+	requiredInputFiles: () => Promise<RequiredInputFiles>;
 	isConverterReady: boolean;
 }
 
@@ -40,15 +48,36 @@ const PythonConverter = (props: PythonConverterProps) => {
 	const workerRef = useRef<Comlink.Remote<PythonWorker> | null>(null);
 
 	useEffect(() => {
-		workerRef.current = Comlink.wrap<PythonWorker>(
-			new Worker(new URL('./PythonWorker.ts', import.meta.url))
-		);
+		const worker = new Worker(new URL('./PythonWorker.ts', import.meta.url));
+		const initTimer = startTimer('converter.pyodide_init');
 
-		workerRef.current.initPyodide(
-			Comlink.proxy(() => {
-				document.dispatchEvent(new CustomEvent(PYODIDE_LOADED));
-			})
-		);
+		// e.g. the Pyodide script from the CDN failed to load; such errors do not reach Comlink
+		worker.addEventListener('error', event => {
+			// reported here, so it does not reach the window's handler as a second error
+			event.preventDefault();
+			initTimer.end('error');
+			captureError(event.error ?? new Error(event.message || 'Python worker failed'), {
+				area: 'converter',
+				attributes: { stage: 'worker' }
+			});
+		});
+
+		workerRef.current = Comlink.wrap<PythonWorker>(worker);
+
+		workerRef.current
+			.initPyodide(
+				Comlink.proxy(() => {
+					initTimer.end('ok');
+					document.dispatchEvent(new CustomEvent(PYODIDE_LOADED));
+				})
+			)
+			.catch(error => {
+				initTimer.end('error');
+				captureError(error, {
+					area: 'converter',
+					attributes: { stage: 'pyodide_init' }
+				});
+			});
 
 		return () => {
 			workerRef.current?.close();
@@ -74,11 +103,42 @@ const PythonConverter = (props: PythonConverterProps) => {
 	});
 
 	const convertJSON = async (editorJSON: EditorJson, simulator: SimulatorType) => {
-		return await workerRef.current!.convertJSON(editorJSON, simulator);
+		try {
+			return await measure(
+				'converter.convert',
+				() => workerRef.current!.convertJSON(editorJSON, simulator),
+				{ simulator }
+			);
+		} catch (error) {
+			captureError(error, {
+				area: 'converter',
+				level: 'warning',
+				attributes: { stage: 'convert', simulator },
+				// Python errors quote the project's figures, filters and names
+				projectData: true
+			});
+
+			throw error;
+		}
 	};
+
+	const detectSimulators = useCallback(
+		async (files: Record<string, string>) =>
+			fromConverterDetection(
+				await measure('converter.detect', () => workerRef.current!.detectSimulators(files))
+			),
+		[]
+	);
+
+	const requiredInputFiles = useCallback(
+		async () => (await workerRef.current!.requiredInputFiles()) as RequiredInputFiles,
+		[]
+	);
 
 	const value: PythonConverterContext = {
 		convertJSON,
+		detectSimulators,
+		requiredInputFiles,
 		isConverterReady
 	};
 

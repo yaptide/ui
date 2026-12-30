@@ -26,12 +26,7 @@ export type Geant4WorkerDatasetProgress = {
 export type Geant4WorkerMessageDatasetProgress = Record<string, Geant4WorkerDatasetProgress>;
 
 export type Geant4WorkerMessagePayload =
-	| Geant4WorkerMessageFile
-	| Geant4WorkerMessageDatasetProgress
-	| string
-	| number
-	| Error
-	| void;
+	Geant4WorkerMessageFile | Geant4WorkerMessageDatasetProgress | string | number | Error | void;
 
 export type Geant4WorkerMessage = {
 	type: Geant4WorkerMessageType;
@@ -54,8 +49,8 @@ export const S3_JSON_FILES = [
 ];
 
 export const S3_PREFIX_MAP: Record<string, string> = {
-	'.wasm': 'https://s3p.cloud.cyfronet.pl/geant4-wasm/',
-	'.data': 'https://s3p.cloud.cyfronet.pl/geant4-wasm/datafiles/',
-	'.metadata': 'https://s3p.cloud.cyfronet.pl/geant4-wasm/datafiles/',
-	'.json': 'https://s3p.cloud.cyfronet.pl/geant4-wasm/lazy_files_metadata/'
+	'.wasm': 'https://s3p.cloud.cyfronet.pl/plggccbmc-yaptide-geant4-wasm/',
+	'.data': 'https://s3p.cloud.cyfronet.pl/plggccbmc-yaptide-geant4-wasm/datafiles/',
+	'.metadata': 'https://s3p.cloud.cyfronet.pl/plggccbmc-yaptide-geant4-wasm/datafiles/',
+	'.json': 'https://s3p.cloud.cyfronet.pl/plggccbmc-yaptide-geant4-wasm/lazy_files_metadata/'
 };

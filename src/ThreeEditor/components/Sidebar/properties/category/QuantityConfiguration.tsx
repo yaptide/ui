@@ -7,12 +7,12 @@ import { YaptideEditor } from '../../../../js/YaptideEditor';
 import {
 	canChangeMaterialMedium,
 	canChangeNKMedium,
-	canChangePrimaryMultiplier,
 	getQuantityTypeOptions,
 	MEDIUM_KEYWORD_OPTIONS,
 	SCORING_TYPE_ENUM
 } from '../../../../Simulation/Scoring/ScoringOutputTypes';
 import { isScoringQuantity, ScoringQuantity } from '../../../../Simulation/Scoring/ScoringQuantity';
+import { getFilterGroups } from '../../../../Simulation/Scoring/scoringTypeLabels';
 import { ObjectSelectPropertyField } from '../fields/ObjectSelectPropertyField';
 import {
 	BooleanPropertyField,
@@ -79,31 +79,13 @@ export function QuantityConfiguration(props: { editor: YaptideEditor; object: Ob
 		);
 	}
 
-	if (
-		canChangePrimaryMultiplier(currentSimulator, scoringType, watchedObject.keyword!) &&
-		editor.contextManager.currentSimulator === SimulatorType.SHIELDHIT
-	) {
-		fields.push(
-			<ConditionalNumberPropertyField
-				label='Primaries'
-				precision={0}
-				step={1}
-				min={0}
-				max={1000}
-				value={watchedObject.primaries!}
-				enabled={watchedObject.hasPrimaries!}
-				onChange={v => setQuantityValue('primaries', v)}
-				onChangeEnabled={v => setQuantityValue('hasPrimaries', v)}
-			/>
-		);
-	}
-
 	if (Object.keys(editor.scoringManager.getFilterOptions()).length > 0) {
 		fields.push(
 			<ConditionalObjectSelectPropertyField
 				label='Filter'
 				value={watchedObject.filter?.uuid ?? ''}
 				options={editor.scoringManager.getFilterOptions()}
+				groups={getFilterGroups(editor.scoringManager.filters)}
 				onChange={v =>
 					setQuantityValue('filter', editor.scoringManager.getFilterByUuid(v.uuid))
 				}

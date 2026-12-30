@@ -3,7 +3,7 @@ import { AutocompleteRenderValueGetItemProps } from '@mui/material/Autocomplete'
 import { ReactNode, SyntheticEvent, useState } from 'react';
 
 import { filterParticles, isMostAbundant, ParticleEntry } from '../../../types/ParticleCatalogue';
-import { AutoCompleteSelect } from '../../../util/genericComponents/AutoCompleteSelect';
+import { LabelledAutoCompleteSelect } from '../Sidebar/properties/fields/PropertyField';
 
 interface ParticleSelectSingleProps {
 	multiple?: false;
@@ -92,7 +92,7 @@ export function ParticleSelect(props: ParticleSelectProps) {
 		const selected = props.particles.filter(p => (props.value ?? []).includes(p.pdg));
 
 		return (
-			<AutoCompleteSelect
+			<LabelledAutoCompleteSelect
 				multiple
 				slots={{
 					paper: renderPaper
@@ -122,7 +122,7 @@ export function ParticleSelect(props: ParticleSelectProps) {
 	}
 
 	return (
-		<AutoCompleteSelect
+		<LabelledAutoCompleteSelect
 			slots={{
 				paper: renderPaper
 			}}

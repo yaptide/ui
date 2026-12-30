@@ -46,12 +46,7 @@ export function GeantOutputConfiguration(props: { editor: YaptideEditor; object:
 					<ObjectSelectPropertyField
 						label='Detector'
 						value={watchedObject.detector?.uuid ?? ''}
-						options={editor.detectorManager.getDetectorOptions(value => {
-							return (
-								!editor.scoringManager.getTakenDetectors().includes(value.uuid) ||
-								value.uuid === watchedObject.detector?.uuid
-							);
-						})}
+						options={watchedObject.getDetectorOptions()}
 						onChange={handleChangedDetector}
 					/>
 				</>

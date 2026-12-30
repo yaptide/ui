@@ -3,7 +3,6 @@ import { Object3D } from 'three';
 
 import { getParticlesForSimulator } from '../../../../../types/ParticleCatalogue';
 import { SimulatorType } from '../../../../../types/RequestTypes';
-import { AutoCompleteSelect } from '../../../../../util/genericComponents/AutoCompleteSelect';
 import { useSmartWatchEditorState } from '../../../../../util/hooks/signals';
 import { SetValueCommand } from '../../../../js/commands/SetValueCommand';
 import { YaptideEditor } from '../../../../js/YaptideEditor';
@@ -12,7 +11,11 @@ import {
 	isGeantScoringFilter
 } from '../../../../Simulation/Scoring/GeantScoringFilter';
 import { ParticleSelect } from '../../../Select/ParticleSelect';
-import { NumberPropertyField, PropertyField } from '../fields/PropertyField';
+import {
+	LabelledAutoCompleteSelect,
+	NumberPropertyField,
+	PropertyField
+} from '../fields/PropertyField';
 import { PropertiesCategory } from './PropertiesCategory';
 
 const filterTypeNames = [
@@ -46,7 +49,7 @@ export function GeantScoringFilterConfiguration(props: {
 			{visibleFlag && (
 				<>
 					<PropertyField label='Type'>
-						<AutoCompleteSelect
+						<LabelledAutoCompleteSelect
 							onChange={(_, value) => {
 								setValueCommand(value, 'filterType');
 							}}
@@ -103,7 +106,7 @@ export function GeantScoringFilterConfiguration(props: {
 								}
 							/>
 							<PropertyField label='Unit'>
-								<AutoCompleteSelect
+								<LabelledAutoCompleteSelect
 									value={watchedObject.data.kineticEnergyUnit}
 									onChange={(_, value) =>
 										setValueCommand(

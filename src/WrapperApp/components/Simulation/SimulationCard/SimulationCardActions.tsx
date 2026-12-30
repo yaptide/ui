@@ -17,7 +17,7 @@ interface SimulationCardActionsProps {
 	actions: {
 		loadResults: ((jobId: string | null) => void) | undefined;
 		handleCancel: ((jobId: string) => void) | undefined;
-		showInputFiles: ((inputFiles?: SimulationInputFiles | undefined) => void) | undefined;
+		showInputFiles: ((inputFiles?: SimulationInputFiles, title?: string) => void) | undefined;
 	};
 	handlers: {
 		onClickLoadResults: () => void;
@@ -100,7 +100,7 @@ export const SimulationCardActions = ({
 		<CardActions sx={{ p: 1 }}>
 			<ButtonGroup
 				fullWidth
-				aria-label='full width outlined button group'>
+				aria-label='Simulation actions'>
 				{statusAction}
 				<Button
 					sx={{ fontSize: '.8em' }}
