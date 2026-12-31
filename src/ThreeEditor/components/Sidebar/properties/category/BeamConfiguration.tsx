@@ -3,11 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Object3D } from 'three';
 
 import {
-	COMMON_PARTICLE_TYPES,
-	FLUKA_PARTICLE_TYPES,
-	GEANT4_PARTICLE_TYPES,
-	Particle
-} from '../../../../../types/Particle';
+	getParticlesForSimulator,
+	isIon,
+	ParticleEntry
+} from '../../../../../types/ParticleCatalogue';
 import { SimulatorType } from '../../../../../types/RequestTypes';
 import { useSmartWatchEditorState } from '../../../../../util/hooks/signals';
 import { SetValueCommand } from '../../../../js/commands/SetValueCommand';
@@ -161,20 +160,7 @@ function BeamConfigurationFields(props: { editor: YaptideEditor; object: Beam })
 	// watchedObject.energyUnit is kept in sync in updateEnergyInputs()
 	const [energyUnit, setEnergyUnit] = useState<EnergyUnit>(watchedObject.energyUnit);
 
-	let supportedParticles: Particle[] = [];
-
-	switch (editor.contextManager.currentSimulator) {
-		case SimulatorType.GEANT4:
-			supportedParticles.push(...GEANT4_PARTICLE_TYPES);
-
-			break;
-		case SimulatorType.FLUKA:
-			supportedParticles.push(...COMMON_PARTICLE_TYPES, ...FLUKA_PARTICLE_TYPES);
-
-			break;
-		default:
-			supportedParticles.push(...COMMON_PARTICLE_TYPES);
-	}
+	const supportedParticles = getParticlesForSimulator(editor.contextManager.currentSimulator);
 
 	const setValueCommand = useCallback(
 		(value: any, key: string) => {
@@ -189,16 +175,16 @@ function BeamConfigurationFields(props: { editor: YaptideEditor; object: Beam })
 		}
 	}, [editor.contextManager.currentSimulator, setValueCommand]);
 
-	const shouldShowEnergyUnit = useCallback((particle: Particle) => {
+	const shouldShowEnergyUnit = useCallback((particle: ParticleEntry) => {
 		return (
 			particle.a &&
 			(particle.a > 1 || // every particle with a > 1
-				particle.id === 25) // heavy ions, even if a == 1
+				isIon(particle)) // heavy ions, even if a == 1
 		);
 	}, []);
 
 	const updateEnergyInputs = useCallback(
-		(oldUnit: EnergyUnit, newUnit: EnergyUnit, newParticle?: Particle) => {
+		(oldUnit: EnergyUnit, newUnit: EnergyUnit, newParticle?: ParticleEntry) => {
 			let massNumber = watchedObject.particleData.a ?? 1;
 
 			if (oldUnit === 'MeV' && newUnit === 'MeV/nucl') {
@@ -250,9 +236,9 @@ function BeamConfigurationFields(props: { editor: YaptideEditor; object: Beam })
 			<PropertyField label='Particle type'>
 				<ParticleSelect
 					particles={supportedParticles}
-					value={watchedObject.particleData.id}
+					value={watchedObject.particleData.pdg}
 					onChange={(_, v) => {
-						const newParticleData = supportedParticles.find(p => p.id === v);
+						const newParticleData = supportedParticles.find(p => p.pdg === v);
 
 						if (!newParticleData) {
 							return;
@@ -270,29 +256,6 @@ function BeamConfigurationFields(props: { editor: YaptideEditor; object: Beam })
 					}}
 				/>
 			</PropertyField>
-
-			{watchedObject.particleData.id === 25 && (
-				<>
-					<NumberPropertyField
-						label='charge (Z)'
-						precision={0}
-						step={1}
-						value={watchedObject.particleData.z ?? 6}
-						onChange={v =>
-							setValueCommand({ ...watchedObject.particleData, z: v }, 'particleData')
-						}
-					/>
-					<NumberPropertyField
-						label='nucleons (A)'
-						precision={0}
-						step={1}
-						value={watchedObject.particleData.a ?? 12}
-						onChange={v =>
-							setValueCommand({ ...watchedObject.particleData, a: v }, 'particleData')
-						}
-					/>
-				</>
-			)}
 
 			<NumberPropertyField
 				label='Number of primary particles'

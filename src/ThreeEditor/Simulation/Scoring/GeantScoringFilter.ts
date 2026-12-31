@@ -1,4 +1,3 @@
-import { Particle } from '../../../types/Particle';
 import { YaptideEditor } from '../../js/YaptideEditor';
 import { SimulationElementJSON } from '../Base/SimulationElement';
 import { ScoringFilter } from './ScoringFilter';
@@ -7,7 +6,7 @@ export type FilterType =
 	'charged' | 'neutral' | 'particle' | 'kineticEnergy' | 'particleWithKineticEnergy';
 
 type FilterData = {
-	particleTypes: Particle[];
+	particle_PDGs: number[];
 	kineticEnergyLow: number;
 	kineticEnergyHigh: number;
 	kineticEnergyUnit: string;
@@ -23,7 +22,7 @@ export type GeantScoringFilterJSON = Omit<
 
 function getInitialFilterData() {
 	return {
-		particleTypes: [],
+		particle_PDGs: [],
 		kineticEnergyLow: 1,
 		kineticEnergyHigh: 10,
 		kineticEnergyUnit: 'MeV'

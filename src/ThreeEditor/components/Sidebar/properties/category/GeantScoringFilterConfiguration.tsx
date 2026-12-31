@@ -1,7 +1,8 @@
 import { Typography } from '@mui/material';
 import { Object3D } from 'three';
 
-import { GEANT4_PARTICLE_TYPES, Particle } from '../../../../../types/Particle';
+import { getParticlesForSimulator } from '../../../../../types/ParticleCatalogue';
+import { SimulatorType } from '../../../../../types/RequestTypes';
 import { useSmartWatchEditorState } from '../../../../../util/hooks/signals';
 import { SetValueCommand } from '../../../../js/commands/SetValueCommand';
 import { YaptideEditor } from '../../../../js/YaptideEditor';
@@ -9,6 +10,7 @@ import {
 	GeantScoringFilter,
 	isGeantScoringFilter
 } from '../../../../Simulation/Scoring/GeantScoringFilter';
+import { ParticleSelect } from '../../../Select/ParticleSelect';
 import {
 	LabelledAutoCompleteSelect,
 	NumberPropertyField,
@@ -58,23 +60,23 @@ export function GeantScoringFilterConfiguration(props: {
 					{(watchedObject.filterType === 'particle' ||
 						watchedObject.filterType === 'particleWithKineticEnergy') && (
 						<PropertyField label='Particles'>
-							<LabelledAutoCompleteSelect<Particle, true>
-								multiple={true}
-								onChange={(_, value) => {
+							<ParticleSelect
+								multiple
+								particles={getParticlesForSimulator(SimulatorType.GEANT4)}
+								value={watchedObject.data?.particle_PDGs ?? []}
+								onChange={(_, particle_PDGs) => {
 									setValueCommand(
-										{ ...watchedObject.data, particleTypes: value },
+										{ ...watchedObject.data, particle_PDGs },
 										'data'
 									);
 								}}
-								value={watchedObject.data?.particleTypes ?? []}
-								renderValue={(particleTypes, _) =>
-									particleTypes.map(t => (
+								renderValue={particles =>
+									particles.map(p => (
 										<Typography
-											sx={{ px: '2px' }}>{`[${t.id}] ${t.name}`}</Typography>
+											key={p.pdg}
+											sx={{ px: '2px' }}>{`${p.displayName}`}</Typography>
 									))
 								}
-								getOptionLabel={t => `[${t.id}] ${t.name}`}
-								options={GEANT4_PARTICLE_TYPES}
 							/>
 						</PropertyField>
 					)}

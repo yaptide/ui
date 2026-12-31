@@ -2,7 +2,7 @@
 	"input": {
 		"inputJson": {
 			"metadata": {
-				"version": "0.12",
+				"version": "0.13",
 				"type": "Editor",
 				"generator": "YaptideEditor.toSerialized"
 			},
@@ -71,7 +71,7 @@
 				"name": "Figure Manager",
 				"type": "FigureManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "FigureManager.toSerialized"
 				},
@@ -151,7 +151,7 @@
 				"name": "Zones",
 				"type": "ZoneManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "ZoneManager.toSerialized"
 				},
@@ -299,7 +299,7 @@
 				"name": "DetectManager",
 				"type": "DetectorManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "DetectorManager.toSerialized"
 				},
@@ -371,7 +371,7 @@
 				"name": "Special Components",
 				"type": "SpecialComponentManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "SpecialComponentManager.toSerialized"
 				}
@@ -424,7 +424,7 @@
 					"b588ae88-8aca-41c8-abb1-a0d9833d107e": 1
 				},
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "MaterialManager.toSerialized"
 				}
@@ -583,14 +583,11 @@
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e",
 						"name": "Protons",
 						"type": "Filter",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						}
+						"particle_PDG": 2212
 					}
 				],
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "ScoringManager.toSerialized"
 				}
@@ -620,12 +617,7 @@
 					"x": 0,
 					"y": 0
 				},
-				"particle": {
-					"a": 1,
-					"id": 2,
-					"z": 1,
-					"name": "Proton"
-				},
+				"particle_PDG": 2212,
 				"colorHex": 16776960,
 				"numberOfParticles": 100000,
 				"sourceFile": {
@@ -30224,10 +30216,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "Dose_protons"
@@ -30390,10 +30379,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "TLET_Protons"
@@ -30949,10 +30935,7 @@
 					},
 					"filterRef": {
 						"name": "Protons",
-						"particle": {
-							"id": 2,
-							"name": "Proton"
-						},
+						"particle_PDG": 2212,
 						"uuid": "ec314da9-fbde-4ce6-830e-f92e4c81086e"
 					},
 					"name": "DLET_Protons"

@@ -23,7 +23,7 @@
 		},
 		"inputJson": {
 			"metadata": {
-				"version": "0.12",
+				"version": "0.13",
 				"type": "Editor",
 				"generator": "YaptideEditor.toSerialized"
 			},
@@ -94,7 +94,7 @@
 				"name": "Figure Manager",
 				"type": "FigureManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "FigureManager.toSerialized"
 				},
@@ -183,7 +183,7 @@
 				"name": "Zone Manager",
 				"type": "ZoneManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "ZoneManager.toSerialized"
 				},
@@ -213,7 +213,7 @@
 				"name": "Detector Manager",
 				"type": "DetectorManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "DetectorManager.toSerialized"
 				},
@@ -322,7 +322,7 @@
 				"name": "Special Components",
 				"type": "SpecialComponentManager",
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "SpecialComponentManager.toSerialized"
 				}
@@ -345,7 +345,7 @@
 					"a2f08097-a999-4a4f-8371-e919e2f999a7": 1
 				},
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "MaterialManager.toSerialized"
 				}
@@ -491,12 +491,7 @@
 						"name": "protonFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 2,
-									"name": "Proton"
-								}
-							],
+							"particle_PDGs": [2212],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -508,12 +503,7 @@
 						"name": "electronFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 4,
-									"name": "Electron"
-								}
-							],
+							"particle_PDGs": [11],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -525,14 +515,7 @@
 						"name": "neutronsFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 1,
-									"name": "Neutron",
-									"a": 1,
-									"z": 0
-								}
-							],
+							"particle_PDGs": [2112],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -541,7 +524,7 @@
 					}
 				],
 				"metadata": {
-					"version": "0.12",
+					"version": "0.13",
 					"type": "Manager",
 					"generator": "ScoringManager.toSerialized"
 				}
@@ -572,12 +555,7 @@
 					"y": 0,
 					"distanceToFocal": 0
 				},
-				"particle": {
-					"id": 2,
-					"name": "Proton",
-					"a": 1,
-					"z": 1
-				},
+				"particle_PDG": 2212,
 				"colorHex": 16776960,
 				"numberOfParticles": 20000,
 				"sourceFile": {
@@ -1086,12 +1064,7 @@
 						"name": "protonFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 2,
-									"name": "Proton"
-								}
-							],
+							"particle_PDGs": [2212],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -1339,14 +1312,7 @@
 						"name": "neutronsFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 1,
-									"name": "Neutron",
-									"a": 1,
-									"z": 0
-								}
-							],
+							"particle_PDGs": [2112],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -12021,12 +11987,7 @@
 						"name": "protonFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 2,
-									"name": "Proton"
-								}
-							],
+							"particle_PDGs": [2212],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -18285,14 +18246,7 @@
 						"name": "neutronsFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 1,
-									"name": "Neutron",
-									"a": 1,
-									"z": 0
-								}
-							],
+							"particle_PDGs": [2112],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -24441,12 +24395,7 @@
 						"name": "protonFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 2,
-									"name": "Proton"
-								}
-							],
+							"particle_PDGs": [2212],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
@@ -29093,14 +29042,7 @@
 						"name": "neutronsFilter",
 						"type": "Filter",
 						"data": {
-							"particleTypes": [
-								{
-									"id": 1,
-									"name": "Neutron",
-									"a": 1,
-									"z": 0
-								}
-							],
+							"particle_PDGs": [2112],
 							"kineticEnergyLow": 1,
 							"kineticEnergyHigh": 10,
 							"kineticEnergyUnit": "MeV"
